@@ -1,0 +1,66 @@
+/* Statistical bulletin: navy ink, white paper, sourced figures. */
+:root {
+  --ink: #14284b;          /* rail, headings, primary action */
+  --ink-2: #22396a;        /* rail selection */
+  --ink-3: #2a4170;        /* rail rules */
+  --rail-text: #d5ddea;
+  --rail-muted: #a9b6cb;   /* 4.9:1 on --ink */
+  --paper: #fbfbf8;        /* answer ground */
+  --notes: #f3f4ef;        /* notes column */
+  --text: #1b2333;
+  --muted: #545e72;        /* 6.3:1 on paper */
+  --rule: #dcdfe5;
+  --rule-strong: #14284b;
+  --note: #1f6f76;         /* note calls, data series: 5.6:1 on paper */
+  --note-soft: #e3f0f0;
+  --sim: #8a5a12;          /* simulated or assumed values */
+  --sim-soft: #fbf1df;
+  --alarm: #b42318;        /* figure without a source */
+  --alarm-soft: #fdecea;
+  --ok: #1f6b57;
+  --ok-soft: #e7f3ef;
+  --radius: 6px;
+  --rail-w: 232px;
+  --notes-w: 420px;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--text);
+  background: var(--paper);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, p { margin: 0; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+::selection { background: #cfe5e6; color: var(--ink); }
+textarea, input { caret-color: var(--note); }
+:focus-visible { outline: 2px solid var(--note); outline-offset: 2px; border-radius: 3px; }
+a { color: var(--note); text-underline-offset: 3px; }
+code, pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12.5px; }
+* { scrollbar-width: thin; scrollbar-color: #c3c8d2 transparent; }
+
+/* Small structural labels: weight and case carry rank, not size. */
+.label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}

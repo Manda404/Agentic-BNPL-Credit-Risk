@@ -8,19 +8,18 @@ from collections.abc import Iterator
 
 import pandas as pd
 import pytest
-import streamlit as st
 import yaml
+from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
-from streamlit.testing.v1 import AppTest
 from tests.integration.test_agent_foundations import PlaybackClient, reply
 
+from bnpl_credit_risk.agent import web_api
 from bnpl_credit_risk.agent.auth import add_user
 from bnpl_credit_risk.agent.figures import unsupported_figures
 from bnpl_credit_risk.agent.orchestrator import ask_orchestrator, tool_outputs
 from bnpl_credit_risk.agent.sql_agent import SEMANTIC_LAYER_PATH
 from bnpl_credit_risk.data_platform.db import SCHEMA, create_db_engine
 from bnpl_credit_risk.data_platform.synthetic import CANARY_CUSTOMER_NAMES, CANARY_MERCHANT
-from bnpl_credit_risk.settings import get_settings, project_root
 
 COUNT = "SELECT count(*) AS n FROM v_portfolio"
 
@@ -110,53 +109,46 @@ def test_a_chart_draws_a_specialists_result_by_reference(
     assert sum(b["rows"] for b in drawn["data"]["values"]["bins"]) == 200  # every row
 
 
-def test_the_app_signs_in_answers_and_logs_the_users_name(
-    loaded, migrated_db, readonly_url, agent, tmp_path, monkeypatch
+def test_the_web_backend_signs_in_answers_with_notes_and_logs_the_user(
+    loaded, agent, test_settings, config, tmp_path, monkeypatch
 ) -> None:
-    """The whole app, with the Claude API played back: the answer, the SQL query and
-    its table are shown, and audit_log names the signed-in user."""
-    users = tmp_path / "users"
-    add_user(users, "alice", "correct horse battery")
-    for name, value in {
-        "BNPL_DATABASE_URL": migrated_db,
-        "BNPL_DATABASE_READONLY_URL": readonly_url,
-        "BNPL_APP_USERS_FILE": str(users),
-        "BNPL_ARTIFACTS_DIR": str(tmp_path / "artifacts"),
-    }.items():
-        monkeypatch.setenv(name, value)
-    get_settings.cache_clear()
-    st.cache_resource.clear()
-    try:
-        app = AppTest.from_file(
-            str(project_root() / "app" / "streamlit_app.py"), default_timeout=60
-        )
-        app.run()
-        app.text_input[0].input("alice")
-        app.text_input[1].input("wrong password!")
-        app.button[0].click().run()
-        assert "user" not in app.session_state and app.error  # refused
+    settings = test_settings.model_copy(
+        update={
+            "app_users_file": str(tmp_path / "users"),
+            "web_secret_file": str(tmp_path / "secret"),
+        }
+    )
+    add_user(tmp_path / "users", "alice", "correct horse battery")
+    client = PlaybackClient(
+        reply("tool_use", tool_use("ask_sql_agent", question="How many applications?")),
+        reply("tool_use", tool_use("run_select", sql=COUNT)),
+        reply("end_turn", {"type": "text", "text": "200 applications."}),
+        reply("end_turn", {"type": "text", "text": "There are 200 applications, not 201."}),
+    )
+    monkeypatch.setattr(
+        web_api, "create_db_engine", lambda readonly=False: agent if readonly else loaded
+    )
+    http = TestClient(web_api.create_web_app(settings, config, client))
 
-        app.text_input[1].input("correct horse battery")
-        app.button[0].click().run()
-        assert app.session_state["user"] == "alice"
+    assert http.post("/api/ask", json={"question": "x"}).status_code == 401
+    assert http.post("/api/session", json={"name": "alice", "password": "nope"}).status_code == 401
+    token = http.post(
+        "/api/session", json={"name": "alice", "password": "correct horse battery"}
+    ).json()["token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    assert http.get("/api/me", headers=headers).json() == {"user": "alice"}
 
-        app.session_state["client"] = PlaybackClient(
-            reply("tool_use", tool_use("ask_sql_agent", question="How many applications?")),
-            reply("tool_use", tool_use("run_select", sql=COUNT)),
-            reply("end_turn", {"type": "text", "text": "200 applications."}),
-            reply("end_turn", {"type": "text", "text": "There are 200 applications."}),
-        )
-        app.chat_input[0].set_value("How many applications?").run()
-    finally:
-        get_settings.cache_clear()
-        st.cache_resource.clear()
+    turn = http.post(
+        "/api/ask", json={"question": "How many applications?"}, headers=headers
+    ).json()
 
-    assert not app.exception
-    shown = [block.value for block in app.markdown]
-    assert "There are 200 applications." in shown
-    assert [code.value for code in app.code] == [COUNT]
-    assert app.dataframe[0].value["n"].tolist() == [200]
-    assert any("comes from a tool result" in caption.value for caption in app.caption)
+    assert turn["answer"] == "There are [200](#note-1) applications, not [201](#unsupported)."
+    assert turn["unsupported"] == ["201"]
+    (note,) = turn["notes"]
+    assert (note["agent"], note["tool"], note["sql"]) == ("sql_agent", "run_select", COUNT)
+    assert note["table"] == {"columns": ["n"], "rows": [[200]], "total_rows": 1}
+    assert note["arguments"] == {"sql": COUNT}
+    assert http.get("/api/charts/..%2Fsecret", headers=headers).status_code == 404
     with loaded.connect() as connection:
         names = connection.execute(text(f"SELECT DISTINCT user_name FROM {SCHEMA}.audit_log")).all()
     assert [tuple(name) for name in names] == [("alice",)]

@@ -1,6 +1,6 @@
 .PHONY: install lint format format-check typecheck test ci predict-batch clean serve-api test-api \
 	db-up db-down db-reset db-migrate db-load db-score db-explain db-monitor db-psql db-diagram \
-	campaign-list campaign-approve campaign-cancel campaign-measure app app-user model-card
+	campaign-list campaign-approve campaign-cancel campaign-measure app-user web-api web-install web web-demo model-card
 
 install:
 	poetry install
@@ -80,9 +80,20 @@ campaign-cancel:
 campaign-measure:
 	poetry run python -m bnpl_credit_risk.data_platform.campaigns measure $(ID)
 
-# Interface de chat (S17) : http://localhost:8501 ; un utilisateur par make app-user NAME=<nom>.
-app:
-	poetry run streamlit run app/streamlit_app.py --server.address 127.0.0.1
+# Interface web : make web-api (agents, port 8001) puis make web (http://localhost:3000).
+# Un utilisateur par make app-user NAME=<nom>.
+web-api:
+	poetry run python -m bnpl_credit_risk.agent.web_api
+
+web-install:
+	cd web && npm ci
+
+web:
+	cd web && npm run dev
+
+# Les trois scénarios du README par le backend web, écrits dans docs/agent/demo_web.md.
+web-demo:
+	poetry run python -m bnpl_credit_risk.agent.web_demo
 
 app-user:
 	poetry run python -m bnpl_credit_risk.agent.auth "$(NAME)"

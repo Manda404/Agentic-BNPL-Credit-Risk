@@ -346,7 +346,7 @@ besoin de 5 services séparés. On ne les sépare que si le besoin apparaît
 
 ```text
                 ┌──────────────── Interface ───────────────┐
-                │ Chat + graphiques (Streamlit ou web)      │
+                │ Chat web Next.js + notes de source        │
                 └────────────────────┬─────────────────────┘
                                      │
                          ┌───────────▼───────────┐

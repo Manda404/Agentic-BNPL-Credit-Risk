@@ -62,6 +62,8 @@ class Settings(BaseSettings):
     anthropic_api_key: SecretStr | None = Field(default=None, validation_alias="ANTHROPIC_API_KEY")
     # Chat app (app/): one `name:password-hash` line per user, written by `make app-user`.
     app_users_file: str = ".app_users"
+    # Web front-end (web/): the backend signs sessions with a secret created in this file.
+    web_secret_file: str = ".web_session_secret"
 
     def resolve(self, relative_path: str) -> Path:
         path = Path(relative_path)

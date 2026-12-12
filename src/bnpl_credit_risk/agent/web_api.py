@@ -1,0 +1,222 @@
+"""Backend of the web front-end (web/, Next.js): sign-in, questions, charts.
+
+Run: `make web-api` (http://127.0.0.1:8001). Only the Next.js server calls it, so it
+listens on localhost and the browser never sees the session secret, the database
+or the Claude API key. Each question goes to the orchestrator under the signed-in
+user's name, which `audit_log` keeps.
+
+The answer comes back with its evidence: one numbered note per tool call (agent,
+tool, arguments, source, model version, SQL, table, chart), and the answer's
+markdown with every checked figure turned into a link to its note (`#note-3`), or
+to `#unsupported` when no tool gave it.
+"""
+
+# No `from __future__ import annotations`: FastAPI must resolve the route annotations,
+# which name the local dependency `current_user`.
+import base64
+import hashlib
+import hmac
+import json
+import re
+import secrets
+import time
+from pathlib import Path
+from typing import Annotated, Any
+
+from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
+
+from bnpl_credit_risk.agent.auth import sign_in
+from bnpl_credit_risk.agent.figures import figure_sources
+from bnpl_credit_risk.agent.llm import Answer
+from bnpl_credit_risk.agent.orchestrator import ask_orchestrator, tool_outputs
+from bnpl_credit_risk.agent.steps import Step, answer_steps
+from bnpl_credit_risk.data_platform.db import create_db_engine
+from bnpl_credit_risk.settings import ProjectConfig, Settings, get_settings, load_config
+
+SESSION_HOURS = 12
+CHART_NAME = re.compile(r"^[\w.-]+\.png$")
+# Dates and model versions (2026-12-08_222133) are identifiers: no note call inside them.
+IDENTIFIER = re.compile(r"\d{4}-\d{2}-\d{2}(?:[_T][\d:]+)?")
+MAX_TABLE_ROWS = 200  # shown under a note; the agent itself reads at most this many
+
+
+class Credentials(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    password: str = Field(min_length=1, max_length=200)
+
+
+class Question(BaseModel):
+    question: str = Field(min_length=1, max_length=2000)
+
+
+# --------------------------------------------------------------------------- #
+# Session tokens: name and expiry, signed with a secret kept on this machine
+# --------------------------------------------------------------------------- #
+def session_secret(settings: Settings) -> bytes:
+    """The signing secret, created once in a git-ignored file readable by its owner only."""
+    path = settings.resolve(settings.web_secret_file)
+    if not path.is_file():
+        path.write_text(secrets.token_hex(32))
+        path.chmod(0o600)
+    return path.read_text().strip().encode()
+
+
+def make_token(name: str, secret: bytes, now: float | None = None) -> str:
+    expires = int((now or time.time()) + SESSION_HOURS * 3600)
+    payload = base64.urlsafe_b64encode(f"{name}|{expires}".encode()).decode()
+    signature = hmac.new(secret, payload.encode(), hashlib.sha256).hexdigest()
+    return f"{payload}.{signature}"
+
+
+def read_token(token: str, secret: bytes, now: float | None = None) -> str | None:
+    """The user's name if the token is ours and not expired, else None."""
+    payload, _, signature = token.partition(".")
+    expected = hmac.new(secret, payload.encode(), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(signature, expected):
+        return None
+    try:
+        name, expires = base64.urlsafe_b64decode(payload).decode().rsplit("|", 1)
+    except (ValueError, UnicodeDecodeError):
+        return None
+    return name if int(expires) > (now or time.time()) else None
+
+
+# --------------------------------------------------------------------------- #
+# An answer as the front-end shows it
+# --------------------------------------------------------------------------- #
+def annotate(text: str, outputs: list[str], question: str) -> tuple[str, list[str]]:
+    """The answer's markdown with each figure linked to its note, and the figures no
+    tool gave. A figure the question gave stays plain."""
+    unsupported = []
+    identifiers = [m.span() for m in IDENTIFIER.finditer(text)]
+    for start, end, source in reversed(figure_sources(text, outputs, question)):
+        figure = text[start:end]
+        if source is not None and any(a <= start and end <= b for a, b in identifiers):
+            continue  # sourced, but part of an identifier
+        if source is None:
+            unsupported.append(figure)
+            text = f"{text[:start]}[{figure}](#unsupported){text[end:]}"
+        elif source >= 0:
+            text = f"{text[:start]}[{figure}](#note-{source + 1}){text[end:]}"
+    return text, unsupported[::-1]
+
+
+def note(number: int, step: Step, output: str) -> dict[str, Any]:
+    table = None
+    if step.table is not None:
+        shown = step.table.head(MAX_TABLE_ROWS)
+        table = {
+            "columns": [str(c) for c in shown.columns],
+            "rows": json.loads(shown.to_json(orient="values", date_format="iso")),
+            "total_rows": len(step.table),
+        }
+    remarks: list[str] = []
+    if not step.error:
+        data = json.loads(output).get("data")
+        if isinstance(data, dict) and isinstance(data.get("notes"), list):
+            remarks = [str(r) for r in data["notes"]]
+    return {
+        "number": number,
+        "agent": step.agent,
+        "tool": step.tool,
+        "arguments": step.arguments,
+        "source": step.source,
+        "model_version": step.model_version,
+        "sql": step.sql,
+        "table": table,
+        "chart": f"/api/charts/{Path(step.chart).name}" if step.chart else None,
+        "error": step.error,
+        "remarks": remarks,
+        "simulated": "SIMULATED" in output,
+    }
+
+
+def turn(question: str, answer: Answer) -> dict[str, Any]:
+    steps, outputs = answer_steps(answer), tool_outputs(answer)
+    assert len(steps) == len(outputs)  # one note per tool output, in the same order
+    markdown, unsupported = annotate(answer.text, outputs, question)
+    return {
+        "question": question,
+        "answer": markdown,
+        "unsupported": unsupported,
+        "stop_reason": answer.stop_reason,
+        "cost_usd": answer.cost_usd,
+        "notes": [note(i, s, o) for i, (s, o) in enumerate(zip(steps, outputs, strict=True), 1)],
+    }
+
+
+# --------------------------------------------------------------------------- #
+# The app
+# --------------------------------------------------------------------------- #
+def create_web_app(
+    settings: Settings | None = None,
+    config: ProjectConfig | None = None,
+    client: Any | None = None,
+) -> FastAPI:
+    """`client` replaces the Claude API in tests."""
+    settings = settings or get_settings()
+    config = config or load_config()
+    secret = session_secret(settings)
+    users = settings.resolve(settings.app_users_file)
+    charts = (settings.resolve(settings.artifacts_dir) / "figures" / "agent").resolve()
+    engines: dict[str, Any] = {}  # created on the first question, shared afterwards
+
+    app = FastAPI(title="BNPL copilot web backend", docs_url=None, redoc_url=None)
+
+    def current_user(authorization: Annotated[str | None, Header()] = None) -> str:
+        token = (authorization or "").removeprefix("Bearer ").strip()
+        user = read_token(token, secret) if token else None
+        if user is None:
+            raise HTTPException(401, "Session absente ou expirée : reconnectez-vous.")
+        return user
+
+    @app.post("/api/session")
+    def open_session(credentials: Credentials) -> dict[str, str]:
+        user = sign_in(users, credentials.name, credentials.password)
+        if user is None:
+            raise HTTPException(401, "Nom inconnu ou mot de passe incorrect.")
+        return {"user": user, "token": make_token(user, secret)}
+
+    @app.get("/api/me")
+    def me(user: Annotated[str, Depends(current_user)]) -> dict[str, str]:
+        return {"user": user}
+
+    @app.post("/api/ask")
+    def ask(question: Question, user: Annotated[str, Depends(current_user)]) -> dict[str, Any]:
+        if not engines:
+            engines["engine"] = create_db_engine(readonly=True)
+            engines["writer"] = create_db_engine()
+        try:
+            answer = ask_orchestrator(
+                question.question,
+                settings,
+                config,
+                user,
+                engine=engines["engine"],
+                writer=engines["writer"],
+                client=client,
+            )
+        except Exception as exc:  # shown to the analyst, who may rephrase
+            raise HTTPException(502, f"Les agents n'ont pas pu répondre : {exc}") from exc
+        return turn(question.question, answer)
+
+    @app.get("/api/charts/{name}")
+    def chart(name: str, user: Annotated[str, Depends(current_user)]) -> FileResponse:
+        path = (charts / name).resolve()
+        if not CHART_NAME.match(name) or path.parent != charts or not path.is_file():
+            raise HTTPException(404, "Graphique introuvable.")
+        return FileResponse(path, media_type="image/png")
+
+    return app
+
+
+def main() -> None:
+    import uvicorn
+
+    uvicorn.run(create_web_app(), host="127.0.0.1", port=8001)
+
+
+if __name__ == "__main__":
+    main()

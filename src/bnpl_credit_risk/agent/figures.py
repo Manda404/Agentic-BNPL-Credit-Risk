@@ -13,7 +13,7 @@ per-language parser if a reviewer finds false alarms.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 
 SPACES = "   "  # no-break, narrow no-break and plain space
 GROUPED = rf"\d{{1,3}}(?:([,{SPACES}])\d{{3}}(?!\d))+(?:[.,]\d+)?"
@@ -41,23 +41,47 @@ def numbers(text: str) -> list[tuple[str, float, int]]:
     return found
 
 
-def unsupported_figures(answer: str, tool_outputs: Iterable[str], question: str = "") -> list[str]:
-    """Numbers of `answer` that no tool output (nor the question) gives."""
-    known = [abs(value) for text in [*tool_outputs, question] for _, value, _ in numbers(text)]
+def _blank(match: re.Match[str]) -> str:
+    return " " * len(match.group())  # keeps every position of the answer
+
+
+def figure_sources(
+    answer: str, tool_outputs: Sequence[str], question: str = ""
+) -> list[tuple[int, int, int | None]]:
+    """(start, end, source) of every checked figure of `answer`: source is the index of
+    the first tool output that gives it, -1 for the question, None when nothing does."""
+    known = [[abs(value) for _, value, _ in numbers(text)] for text in [question, *tool_outputs]]
     # List markers (1. 2. ...) and quoted code are not figures.
-    prose = LIST_MARKER.sub(" ", CODE.sub(" ", answer))
-    missing = []
+    prose = LIST_MARKER.sub(_blank, CODE.sub(_blank, answer))
+    found = []
     for match in NUMBER.finditer(prose):
-        written, value, decimals = numbers(match.group())[0]
+        _, value, decimals = numbers(match.group())[0]
         # shortcut: small whole numbers (0-10, not a %) are taken as counts or ranks
         # ("7 merchants", "rank 3") and not checked; upgrade by matching them to list
         # lengths of the tool outputs if a wrong small figure slips through.
         if decimals == 0 and value <= 10 and not prose[match.end() :].lstrip().startswith("%"):
             continue
         tolerance = 0.5 * 10**-decimals + 1e-9
-        if not any(
-            min(abs(value - c) for c in (candidate, 100 * candidate, candidate / 100)) <= tolerance
-            for candidate in known
-        ):
-            missing.append(written)
-    return missing
+        source = next(
+            (
+                index - 1
+                for index, values in enumerate(known)
+                if any(
+                    min(abs(value - c) for c in (candidate, 100 * candidate, candidate / 100))
+                    <= tolerance
+                    for candidate in values
+                )
+            ),
+            None,
+        )
+        found.append((match.start(), match.end(), source))
+    return found
+
+
+def unsupported_figures(answer: str, tool_outputs: Iterable[str], question: str = "") -> list[str]:
+    """Numbers of `answer` that no tool output (nor the question) gives."""
+    return [
+        answer[start:end]
+        for start, end, source in figure_sources(answer, list(tool_outputs), question)
+        if source is None
+    ]

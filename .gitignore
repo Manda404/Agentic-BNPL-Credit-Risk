@@ -58,3 +58,5 @@ mlruns/
 
 # Chat app users (make app-user NAME=...): password hashes, never commit
 .app_users
+.web_session_secret
+.impeccable/review/

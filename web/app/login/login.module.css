@@ -12,10 +12,10 @@
   padding: var(--s-7) clamp(var(--s-6), 6vw, 96px);
 }
 .top { display: flex; align-items: center; justify-content: space-between; }
-.brand {
-  display: inline-flex; align-items: center; gap: var(--s-3);
-  font-family: var(--font-display); font-size: var(--t-lg); line-height: var(--l-lg); font-weight: 600;
-}
+.brand { display: inline-flex; align-items: center; gap: var(--s-4); min-width: 0; }
+.brandText { display: grid; gap: 2px; min-width: 0; }
+.brandName { font-family: var(--font-display); font-size: 26px; line-height: 30px; font-weight: 600; letter-spacing: -0.01em; }
+.brandLine { font-size: var(--t-sm); line-height: var(--l-sm); color: var(--text-2); }
 .themeButton {
   display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0;
   border: 1px solid var(--line-deco); border-radius: var(--r-field); background: transparent; color: var(--text-2);
@@ -24,13 +24,12 @@
 .themeButton:hover { color: var(--text); border-color: var(--line-field); }
 
 .hero { flex: 1; display: grid; align-content: center; gap: var(--s-5); max-width: 480px; }
-.kicker { font-family: var(--font-num); font-size: var(--t-sm); line-height: var(--l-sm); color: var(--accent); }
+.kicker { display: inline-flex; align-items: center; gap: var(--s-3); font-family: var(--font-num); font-size: var(--t-sm); line-height: var(--l-sm); color: var(--accent); }
 .title {
   font-family: var(--font-display); font-weight: 600;
-  font-size: 64px; line-height: 68px; letter-spacing: -0.01em;
+  font-size: 60px; line-height: 64px; letter-spacing: -0.01em;
 }
 .sub { max-width: 44ch; font-size: var(--t-lg); line-height: var(--l-lg); color: var(--text-2); }
-.notice { max-width: 480px; font-size: var(--t-sm); line-height: var(--l-sm); color: var(--text-3); }
 
 /* Form */
 .form { display: grid; gap: var(--s-5); margin-top: var(--s-5); }
@@ -80,65 +79,13 @@
   background-size: 32px 32px;
   border-left: 1px solid var(--line);
 }
-.cards { display: grid; gap: var(--s-5); width: min(100%, 520px); }
+.cards { display: grid; gap: var(--s-5); width: min(100%, 580px); }
 .demoLabel { font-size: var(--t-xs); line-height: var(--l-xs); color: var(--text-3); text-align: right; }
 .card {
   margin: 0; display: grid; gap: var(--s-4); padding: var(--s-6);
   border: 1px solid var(--line-card); border-radius: var(--r-panel); background: var(--surface);
 }
-.cardTitle {
-  display: flex; align-items: center; gap: var(--s-3);
-  font-family: var(--font-display); font-size: var(--t-lg); line-height: var(--l-lg); font-weight: 600;
-}
-.chart { display: block; width: 100%; height: auto; overflow: visible; }
-.axis { stroke: var(--line-deco); }
-.chartLabel { font-family: var(--font-num); font-size: 11px; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
-.halo { transform-box: fill-box; animation: halo 2.4s ease-out infinite; }
-/* Entrance, then a loop: applications fall onto the axis and the marker moves between them.
-   Every rest state is the visible one, so the reduced-motion rule leaves a complete chart. */
-.draw { stroke-dasharray: 1; stroke-dashoffset: 0; animation: draw 1.4s ease-out backwards; }
-.fadeIn { animation: fade 0.8s ease-out 0.9s backwards; }
-.lower { transform-box: fill-box; transform-origin: top; animation: lower 0.6s ease-out 1.3s backwards; }
-.drop { animation: drop 0.7s cubic-bezier(0.3, 0, 0.6, 1) backwards; }
-.marker { transition: transform 0.9s cubic-bezier(0.65, 0, 0.35, 1); animation: fade 0.5s ease-out 1.8s backwards; }
-@keyframes draw { from { stroke-dashoffset: 1; } }
-@keyframes fade { from { opacity: 0; } }
-@keyframes lower { from { transform: scaleY(0); } }
-@keyframes drop { from { transform: translateY(-110px); opacity: 0; } 60% { opacity: 1; } }
-.legend {
-  display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); margin: 0; padding: 0; list-style: none;
-  font-size: var(--t-xs); line-height: var(--l-xs); color: var(--text-2);
-}
-.legend li { display: inline-flex; align-items: center; gap: var(--s-3); }
-.legend li span { width: 10px; height: 10px; border-radius: 3px; }
-.legend .legendDash { width: 14px; height: 0; border-radius: 0; border-top: 2px dashed var(--threshold); }
-
-.live { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pulse 1.6s ease-out infinite; }
-.answer { display: grid; grid-template-columns: minmax(0, 1fr) 184px; gap: var(--s-5); align-items: start; }
-.answerText { min-height: 96px; font-size: var(--t-md); line-height: 26px; color: var(--text-soft); }
-.figure {
-  font-family: var(--font-num); color: var(--accent); white-space: nowrap;
-  border-bottom: 1px solid var(--accent-line);
-}
-.pill {
-  display: inline-block; min-width: 16px; height: 16px; margin-left: 3px; padding: 0 4px;
-  border-radius: var(--r-pill); background: var(--pill); color: var(--accent);
-  font-size: 11px; line-height: 16px; text-align: center; vertical-align: 2px;
-}
-.caret {
-  display: inline-block; width: 2px; height: 1.1em; margin-left: 2px; vertical-align: -3px;
-  background: var(--accent); animation: blink 1s steps(1) infinite;
-}
-.note {
-  display: grid; grid-template-columns: 22px 1fr; gap: var(--s-3);
-  padding: var(--s-4); border: 1px solid var(--accent); border-radius: var(--r-card); background: var(--note-on);
-}
-.noteCall {
-  display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--r-pill);
-  background: var(--accent); color: var(--on-accent); font-family: var(--font-num); font-size: var(--t-xs);
-}
-.noteAgent { display: block; font-size: var(--t-sm); line-height: var(--l-sm); font-weight: 600; }
-.noteMeta { display: block; font-family: var(--font-num); font-size: 11px; line-height: var(--l-xs); color: var(--text-3); overflow-wrap: anywhere; }
+.live { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pulse 1.6s ease-out infinite; }
 
 @media (max-width: 1023px) {
   .page { grid-template-columns: minmax(0, 1fr); }
@@ -148,6 +95,25 @@
 }
 @media (max-width: 767px) {
   .title { font-size: 44px; line-height: 48px; }
-  .answer { grid-template-columns: minmax(0, 1fr); }
   .card { padding: var(--s-5); }
 }
+
+/* Guardrails under the form: a 2 × 2 grid, each with an emerald check. */
+.guards {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3) var(--s-5);
+  margin: var(--s-3) 0 0; padding: 0; list-style: none;
+  font-size: var(--t-sm); line-height: var(--l-sm); color: var(--text-2);
+}
+.guards li { display: flex; align-items: flex-start; gap: var(--s-3); }
+.guards svg { flex: none; margin-top: 3px; color: var(--accent); }
+
+/* Agents demo */
+.question { display: grid; gap: var(--s-2); font-family: var(--font-display); font-size: var(--t-lg); line-height: var(--l-lg); font-weight: 600; }
+.asker { font-family: var(--font-text); font-size: var(--t-xs); line-height: var(--l-xs); font-weight: 600; color: var(--text-3); }
+.graphScroll { overflow-x: auto; }
+.graphScroll > svg { min-width: 440px; }
+.sequence { font-size: var(--t-xs); line-height: var(--l-xs); color: var(--text-3); }
+@media (max-width: 767px) { .guards { grid-template-columns: minmax(0, 1fr); } }
+/* The timeline grows to three rows during the replay: keep its room so the card does not jump. */
+.timelineBox { display: grid; }
+.timelineBox > div { min-height: 102px; align-content: start; }

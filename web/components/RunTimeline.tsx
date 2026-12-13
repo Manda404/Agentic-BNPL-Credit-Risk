@@ -41,7 +41,8 @@ export default function RunTimeline({
   steps: TraceStep[];
   done: boolean;
   elapsedMs?: number;
-  onOpen: () => void;
+  /** Without it, no button: the sign-in demo has no detailed view. */
+  onOpen?: () => void;
 }) {
   return (
     <div className={styles.run}>
@@ -58,10 +59,12 @@ export default function RunTimeline({
           </li>
         ))}
       </ol>
-      <button type="button" className={styles.ghostButton} onClick={onOpen}>
-        <Workflow size={15} aria-hidden />
-        Voir le déroulé
-      </button>
+      {onOpen && (
+        <button type="button" className={styles.ghostButton} onClick={onOpen}>
+          <Workflow size={15} aria-hidden />
+          Voir le déroulé
+        </button>
+      )}
     </div>
   );
 }

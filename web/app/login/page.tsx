@@ -1,37 +1,55 @@
 import Logo from "@/components/Logo";
 import ThemeToggle from "@/components/ThemeToggle";
-import DemoAnswer from "./DemoAnswer";
-import DemoDistribution from "./DemoDistribution";
+import { Check } from "lucide-react";
+import DemoAgents from "./DemoAgents";
 import LoginForm from "./LoginForm";
 import styles from "./login.module.css";
 
-/** Server-rendered page: only the form and the demo sentence run on the client. */
+const GUARDS = [
+  "Aucun chiffre sans outil",
+  "Base en lecture seule",
+  "L’agent recommande, vous validez",
+  "Chaque étape journalisée",
+];
+
+/** Server-rendered page: only the form and the agents demo run on the client. */
 export default function LoginPage() {
   return (
     <div className={styles.page}>
       <main id="contenu" className={styles.left}>
         <header className={styles.top}>
           <span className={styles.brand}>
-            <Logo size={30} />
-            Copilote crédit
+            <Logo size={40} />
+            <span className={styles.brandText}>
+              <span className={styles.brandName} lang="en">
+                BNPL Risk Platform
+              </span>
+              <span className={styles.brandLine}>Plateforme agentique de gestion du risque crédit</span>
+            </span>
           </span>
           <ThemeToggle className={styles.themeButton} />
         </header>
 
         <div className={styles.hero}>
-          <p className={styles.kicker}>Analyse du risque BNPL</p>
-          <h1 className={styles.title}>Chaque chiffre a une source.</h1>
+          <p className={styles.kicker}>
+            <span className={styles.live} aria-hidden />4 agents · risque de crédit BNPL
+          </p>
+          <h1 className={styles.title}>Vos agents analysent. Vous décidez.</h1>
           <p className={styles.sub}>
-            Posez une question sur une demande, un client ou le portefeuille. Les agents répondent, et
-            chaque chiffre renvoie à la requête ou au modèle qui l’a produit.
+            Posez une question en français. Un orchestrateur la confie aux agents spécialisés, et
+            chaque chiffre de la réponse renvoie à l’outil qui l’a calculé.
           </p>
           <LoginForm />
+          <ul className={styles.guards} aria-label="Garde-fous">
+            {GUARDS.map((guard) => (
+              <li key={guard}>
+                <Check size={15} strokeWidth={2.5} aria-hidden />
+                {guard}
+              </li>
+            ))}
+          </ul>
         </div>
 
-        <p className={styles.notice}>
-          Chaque question est journalisée à votre nom. Les agents recommandent ; la décision reste la
-          vôtre.
-        </p>
       </main>
 
       <section className={styles.right} aria-labelledby="demo-title">
@@ -39,8 +57,7 @@ export default function LoginPage() {
           Illustration, sur des données de démonstration
         </h2>
         <div className={styles.cards}>
-          <DemoDistribution />
-          <DemoAnswer />
+          <DemoAgents />
           <p className={styles.demoLabel}>Illustration, données de démonstration</p>
         </div>
       </section>

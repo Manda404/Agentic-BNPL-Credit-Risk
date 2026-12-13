@@ -414,7 +414,9 @@ export default function Workspace({ account }: { account: ReactNode }) {
           <div className={styles.railTop}>
             <span className={styles.brand}>
               <Logo />
-              <span className={styles.brandName}>Copilote crédit</span>
+              <span className={styles.brandName} lang="en">
+                BNPL Risk Platform
+              </span>
             </span>
             <button
               type="button"

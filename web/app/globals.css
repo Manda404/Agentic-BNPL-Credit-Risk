@@ -1,4 +1,4 @@
-/* Copilote crédit: see web/DESIGN.md. Dark by default, an equivalent light theme set by
+/* BNPL Risk Platform: see web/DESIGN.md. Dark by default, an equivalent light theme set by
    data-theme="light" on <html> (inline script in layout.tsx: the stored choice). */
 :root {
   color-scheme: dark;

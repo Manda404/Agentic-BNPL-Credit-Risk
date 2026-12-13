@@ -2,9 +2,9 @@
 export const AGENTS: Record<string, string> = {
   orchestrator: "Orchestrateur",
   sql_agent: "Agent SQL",
-  explain_agent: "Agent explication",
+  explain_agent: "Agent explicabilité",
   decision_agent: "Agent décision",
-  make_chart: "Graphique",
+  make_chart: "Graphiques",
 };
 
 // Figures are written the French way, in the mono face (class "num").

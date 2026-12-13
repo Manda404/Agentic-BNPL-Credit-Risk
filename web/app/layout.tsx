@@ -12,8 +12,8 @@ const serif = Source_Serif_4({
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Copilote crédit BNPL",
-  description: "Questions sur les clients, les demandes, le risque et les campagnes, avec la source de chaque chiffre.",
+  title: "BNPL Risk Platform",
+  description: "Plateforme agentique de gestion du risque crédit BNPL : des agents IA notent, expliquent et recommandent, avec la source de chaque chiffre.",
 };
 
 export const viewport: Viewport = {

@@ -62,8 +62,8 @@
 .railTop { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); margin-bottom: var(--s-3); }
 .brand { display: inline-flex; align-items: center; gap: var(--s-3); min-width: 0; }
 .brandName {
-  font-family: var(--font-display); font-size: var(--t-lg); line-height: var(--l-lg); font-weight: 600;
-  white-space: nowrap;
+  /* Two lines in the 220 px rail: « BNPL Risk » / « Platform ». */
+  font-family: var(--font-display); font-size: 16px; line-height: 19px; font-weight: 600;
 }
 .newQuestion, .railNav button {
   display: flex; align-items: center; gap: var(--s-3); width: 100%;
@@ -424,6 +424,15 @@
 .bracket .edgeLabel { fill: var(--threshold); }
 .node rect { fill: var(--surface); stroke: var(--line-deco); stroke-width: 1.5; stroke-dasharray: 4 3; }
 .node[data-called] rect { stroke: var(--line-field); stroke-dasharray: none; }
+.node[data-tool] rect { stroke-dasharray: 4 3; }
+.graph[data-layout="top"] .nodeLabel { font-size: 14px; }
+.graph[data-layout="top"] .nodeNote { font-size: 12px; } /* make_chart is a tool, not an agent */
+.node[data-state="ok"] .nodeNote, .node[data-state="running"] .nodeNote { fill: var(--accent); }
+.node[data-state="error"] .nodeNote { fill: var(--risk); }
+/* The selected agent's link in accent; the link to an agent at work carries a flow. */
+.edge[data-active] { color: var(--accent); stroke: var(--accent); }
+.edge[data-running] path { stroke-dasharray: 6 4; animation: flow 0.7s linear infinite; }
+@keyframes flow { to { stroke-dashoffset: -10; } }
 .node[data-active] rect { fill: var(--note-on); stroke: var(--accent); stroke-width: 2; animation: breathe 1.6s ease-in-out infinite; }
 .nodeLabel { fill: var(--text-3); font-size: 13px; font-weight: 600; }
 .node[data-called] .nodeLabel { fill: var(--text); }

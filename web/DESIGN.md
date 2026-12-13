@@ -1,4 +1,4 @@
-# DESIGN.md : Copilote crédit
+# DESIGN.md : BNPL Risk Platform
 
 Statut : **direction « Salle des marchés, à l'encre verte »** (sombre d'abord) validée le
 2026-12-13. Elle remplace « Registre », jugée trop sommaire. Un thème clair équivalent est fourni.
@@ -85,7 +85,7 @@ confirmer par vous.**
 | `--t-lg` | 17 / 26 | sous-texte de connexion, titres de carte |
 | `--t-xl` | 26 / 32 | question (serif), « Portefeuille BNPL » |
 | `--t-num` | 40 / 44 | probabilité de la carte Décision (mono) |
-| `--t-hero` | 64 / 68 | « Chaque chiffre a une source. » (serif, 44 px sur téléphone) |
+| `--t-hero` | 60 / 64 | « Vos agents analysent. Vous décidez. » (serif, 44 px sur téléphone) |
 
 Casse normale partout, `text-wrap: balance` sur les titres. Apostrophe ’, points de suspension …,
 espace insécable avant `: ; ? !` et entre un nombre et son unité.
@@ -117,42 +117,51 @@ Les couleurs passent par des variables CSS, et le logo suit le thème. Il est d�
 
 ## Page de connexion
 
+La page dit d'abord que c'est une **plateforme agentique** : des agents travaillent, l'analyste
+décide.
+
 ```
 ≥ 1024 px                                          < 1024 px : empilé
-┌──────────────────────────┬──────────────────────────────┐   ┌──────────────────────┐
-│ [C] Copilote crédit       │ ░ trame 32 px ░░░░░░░░░░░░░░ │   │ [C] Copilote crédit  │
-│                           │ ┌ Distribution des proba… ┐  │   │ Analyse du risque…   │
-│ Analyse du risque BNPL    │ │ ∿ bleu  ∿ rouge  ┊0,276  │  │   │ Chaque chiffre a     │
-│ (mono, accent)            │ │        ● 106 · 0,587     │  │   │ une source.          │
-│ Chaque chiffre            │ │ légende                  │  │   │ [champs] [bouton]    │
-│ a une source. (serif 64)  │ └──────────────────────────┘  │   ├──────────────────────┤
-│ sous-texte 17             │ ┌ réponse en cours ────────┐  │   │ cartes (démo)        │
-│ [Nom d'analyste    48]    │ │ La demande 106 a une … ▍ │  │   └──────────────────────┘
-│ [Mot de passe      48]    │ │ ① Agent explication      │  │
-│ [Se connecter →    52]    │ └──────────────────────────┘  │
-│ Créer un compte           │      Illustration, données     │
-│ mention de journalisation │      de démonstration          │
-└──────────────────────────┴──────────────────────────────┘
+┌──────────────────────────┬────────────────────────────────────┐
+│ [C] BNPL Risk Platform [☀]│ ░ trame 32 px ░░░░░░░░░░░░░░░░░░░░ │
+│                           │ ┌ Question ──────────────────────┐ │
+│ ● 4 agents · risque de    │ │ Analyse les clients indiens à  │ │
+│   crédit BNPL (mono)      │ │ risque élevé : faut-il les     │ │
+│ Vos agents analysent.     │ │ relancer ? (serif)             │ │
+│ Vous décidez. (serif 60)  │ │        [Orchestrateur]         │ │
+│ sous-texte 17             │ │   ╱      │       │      ╲      │ │
+│ [Nom d'analyste    48]    │ │ [SQL✓][Explic.✓][Décision…][┆Graph┆]│
+│ [Mot de passe      48]    │ │ └──── tour 1 ────┘             │ │
+│ [Se connecter →    52]    │ │ ✓ Lecture ─ ✓ Agent SQL ─ ● …  │ │
+│ Créer un compte           │ │ exécutées l'une après l'autre  │ │
+│ ✓ Aucun chiffre sans outil│ └────────────────────────────────┘ │
+│ ✓ Base en lecture seule   │          Illustration, données de   │
+│ ✓ L'agent recommande, …   │          démonstration              │
+│ ✓ Chaque étape journalisée│                                     │
+└──────────────────────────┴────────────────────────────────────┘
 ```
 
-- Colonne gauche (`--bg`) : largeur de lecture de 440 px maximum, centrée verticalement,
-  alignée à gauche.
-- Panneau droit (`--bg-2` + trame) avec deux cartes `--surface` de rayon 16 :
-  1. **Distribution des probabilités de défaut**, en SVG :
-     - deux densités : remboursées en `--blue`, défauts en `--risk`, remplies à 16–18 % ;
-     - le seuil est une ligne verticale pointillée `--threshold` « seuil 0,276 » ;
-     - le point `--accent` « demande 106 · 0,587 » porte un halo qui pulse (2,4 s, arrêté en
-       mouvement réduit) ;
-     - la légende est sous le graphique.
-  2. **Réponse en cours** :
-     - la phrase de démonstration s'écrit mot à mot (≈ 60 ms par mot) ;
-     - ses chiffres sont en mono accent, soulignés, avec leur pastille ;
-     - un curseur clignote ;
-     - la note ① s'affiche à droite (dessous sur téléphone).
-- **Ces deux cartes sont statiques et étiquetées « Illustration, données de démonstration ».**
-  La page est publique, donc aucune donnée réelle n'y est servie.
-- Pour les lecteurs d'écran, la phrase entière est donnée d'un bloc (`aria-label`), et l'écriture
-  animée est `aria-hidden`.
+- En tête de la colonne gauche : le logo (40 px), le nom **BNPL Risk Platform** en serif
+  26 / 30 (`lang="en"`), et dessous « Plateforme agentique de gestion du risque crédit »
+  en `--text-2`. L'onglet du navigateur porte le même nom.
+- Colonne gauche (`--bg`) : accroche mono `--accent` avec un point qui pulse ; titre serif
+  60 / 64 (44 sur téléphone) ; sous-titre ; formulaire ; puis la grille 2 × 2 des garde-fous,
+  chacun avec une coche `--accent` (une colonne sur téléphone).
+- Panneau droit (`--bg-2` + trame), une carte `--surface` de 580 px au plus :
+  - la question d'exemple, en serif ;
+  - le **graphe des agents**, c'est le composant `FlowGraph` du déroulé, en disposition `top` :
+    l'orchestrateur en haut, Agent SQL, Explicabilité, Décision et Graphiques en ligne
+    dessous. Graphiques (`make_chart`) est toujours en pointillés : c'est un outil ;
+  - la **mini-chronologie** : le composant `RunTimeline`, sans le bouton « Voir le déroulé » ;
+  - la mention « Les délégations du tour 1 sont demandées ensemble, exécutées l'une après
+    l'autre ».
+- Une trace de démonstration statique (`app/login/DemoAgents.tsx`, même forme que
+  `/api/ask`) se rejoue en boucle : 14 s de déroulé, 3,5 s d'arrêt sur l'état final, puis
+  recommence. SQL ✓ → Explicabilité ✓ → Décision en cours → Graphiques → Rédaction.
+- **Mouvement réduit** : le graphe et la frise restent sur l'état final.
+- La carte est étiquetée « Illustration, données de démonstration » : la page est publique,
+  aucune donnée réelle n'y est servie. Pour les lecteurs d'écran, une phrase décrit le
+  déroulé ; le graphe est `aria-hidden`.
 - La page garde les erreurs par champ, le focus sur le premier champ en erreur, l'indicateur
   d'envoi et le formulaire d'inscription derrière « Créer un compte ».
 
@@ -194,7 +203,7 @@ Les couleurs passent par des variables CSS, et le logo suit le thème. Il est d�
 
 ### Rail
 
-- Le logo et « Copilote crédit ».
+- Le logo et « BNPL Risk Platform » (serif 16, sur deux lignes dans le rail de 220 px).
 - « Nouvelle question » :
   - c'est une tuile de rayon 10, avec un état actif (`--surface-on`, filet `--accent` à
     gauche) tant que l'écran est vide ;
@@ -320,8 +329,12 @@ garde la réponse visible derrière à grande largeur. Échap le ferme et rend l
 Il contient :
 
 **1. Graphe du flux**, en SVG fait main :
-- **Cinq nœuds réels** : Orchestrateur, Agent SQL, Agent explication, Agent décision, Graphique.
-  Un nœud jamais appelé reste dessiné en `--text-3`, avec « non appelé ».
+- **Cinq nœuds réels** : Orchestrateur, Agent SQL, Agent explicabilité, Agent décision,
+  Graphiques. Un nœud jamais appelé reste en pointillés `--text-3`, avec « non appelé ».
+  Graphiques (`make_chart`) est toujours en pointillés : c'est un outil, pas un agent.
+  Sous chaque nœud appelé, son état : « en cours » ou « ✓ terminé ». L'orchestrateur est
+  « en cours » tant qu'une étape tourne, puisqu'il attend les agents.
+- Le lien vers un agent au travail porte un pointillé qui défile (arrêté en mouvement réduit).
 - Les flèches de passage vont de l'orchestrateur vers chaque spécialiste appelé, et retour. Le
   nombre d'appels est indiqué sur la flèche (« ×2 »).
 - Les délégations **d'un même tour** sont disposées côte à côte. Un crochet les réunit, avec la
@@ -474,8 +487,7 @@ Une réponse 401 ou 422 n'est **pas** rejouée.
 | `components/Logo.tsx` | **nouveau** (remplace `Monogram.tsx`) | SVG : carré `--pill`, C ouvert, point `--accent` |
 | `app/login/page.tsx`, `login.module.css` | refaits | deux colonnes, titre 64 px |
 | `app/login/LoginForm.tsx` | restylé | logique inchangée |
-| `app/login/DemoDistribution.tsx` | **nouveau** | SVG statique des densités, du seuil et du point avec halo |
-| `app/login/DemoAnswer.tsx` | **nouveau** (client) | écriture mot à mot, curseur, note ① ; mouvement réduit respecté |
+| `app/login/DemoAgents.tsx` | **nouveau** (client) | trace de démo rejouée en boucle dans `FlowGraph` (disposition `top`) et `RunTimeline` ; mouvement réduit : état final |
 | `components/Workspace.tsx` | modifié | coquille 3 colonnes, rail (Portefeuille, Demandes, Récent), en-tête, état d'exécution (étapes reçues), branchement de `lib/ask.ts` ; la mise en évidence des notes, le tiroir, le redimensionnement et N sont conservés |
 | `components/CommandPalette.tsx` | **nouveau** | `<dialog>`, filtre, listbox au clavier |
 | `components/PortfolioTiles.tsx` | **nouveau** | trois tuiles, squelettes, état « Indisponible » |

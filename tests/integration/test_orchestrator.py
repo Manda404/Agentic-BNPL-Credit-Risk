@@ -182,3 +182,33 @@ def test_the_web_backend_signs_in_answers_with_notes_and_logs_the_user(
     with loaded.connect() as connection:
         names = connection.execute(text(f"SELECT DISTINCT user_name FROM {SCHEMA}.audit_log")).all()
     assert [tuple(name) for name in names] == [("alice",)]
+
+
+def test_the_portfolio_tiles_read_the_database_for_a_signed_in_user(
+    loaded, agent, test_settings, config, tmp_path, monkeypatch
+) -> None:
+    settings = test_settings.model_copy(
+        update={
+            "app_users_file": str(tmp_path / "users"),
+            "web_secret_file": str(tmp_path / "secret"),
+        }
+    )
+    monkeypatch.setattr(
+        web_api, "create_db_engine", lambda readonly=False: agent if readonly else loaded
+    )
+    http = TestClient(web_api.create_web_app(settings, config, client=object()))
+    assert http.get("/api/portfolio").status_code == 401
+    token = http.post("/api/users", json={"name": "bea", "password": "x" * 12}).json()["token"]
+
+    series = http.get("/api/portfolio", headers={"Authorization": f"Bearer {token}"}).json()
+
+    with agent.connect() as connection:
+        frame = pd.read_sql(text(f"SELECT * FROM {SCHEMA}.v_portfolio"), connection)
+    frame["month"] = pd.to_datetime(frame["transaction_date"]).dt.strftime("%Y-%m")
+    months = sorted(frame["month"].unique())[-12:]
+    assert series["months"] == months
+    last = frame[frame["month"] == months[-1]]
+    assert series["applications"][-1] == len(last)
+    matured = last[pd.to_datetime(last["observed_at"]) <= pd.Timestamp.today()]
+    expected = matured["default_flag"].mean() if len(matured) else None
+    assert series["default_rate"][-1] == (pytest.approx(expected) if expected is not None else None)

@@ -94,3 +94,23 @@ def test_a_note_carries_what_the_app_draws_and_nothing_else() -> None:
 
     assert set(drawn) == set(data) - {"counterfactual"}
     assert note(1, Step("sql_agent", "run_select", {}, error="boom"), "boom")["data"] is None
+
+
+def test_a_portfolio_rate_with_nothing_to_divide_by_is_missing_not_zero() -> None:
+    from datetime import date
+    from types import SimpleNamespace
+
+    from bnpl_credit_risk.agent.web_api import portfolio_months
+
+    month = dict(applications=10, scored=4, approved=1, review=1, matured=0, defaults=0)
+    rows = [
+        SimpleNamespace(month=date(2024, 12, 1), **month),
+        SimpleNamespace(month=date(2024, 11, 1), **{**month, "scored": 0, "matured": 5}),
+    ]
+
+    series = portfolio_months(rows)
+
+    assert series["months"] == ["2024-11", "2024-12"]  # oldest first
+    assert series["acceptance_rate"] == [None, 0.25]
+    assert series["review_rate"] == [None, 0.25]
+    assert series["default_rate"] == [0.0, None]

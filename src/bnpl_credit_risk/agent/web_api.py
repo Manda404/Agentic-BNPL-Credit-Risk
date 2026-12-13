@@ -26,13 +26,15 @@ from typing import Annotated, Any
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
 from bnpl_credit_risk.agent.auth import add_user, sign_in
 from bnpl_credit_risk.agent.figures import figure_sources
 from bnpl_credit_risk.agent.llm import Answer
 from bnpl_credit_risk.agent.orchestrator import ask_orchestrator, tool_outputs
 from bnpl_credit_risk.agent.steps import Step, answer_steps
-from bnpl_credit_risk.data_platform.db import create_db_engine
+from bnpl_credit_risk.data_platform.db import SCHEMA, create_db_engine
 from bnpl_credit_risk.settings import ProjectConfig, Settings, get_settings, load_config
 
 SESSION_HOURS = 12
@@ -54,6 +56,22 @@ DATA_KEYS = (
 )
 MAX_CHART_VALUES = 20_000  # characters of JSON; a bigger chart keeps only its image
 SUMMARY_CHARS = 300  # a step's input and output in the trace: customer data, kept short
+# The portfolio tiles: a fixed read-only query, no model. A default is counted only once
+# the loan's outcome is known (observed_at reached).
+PORTFOLIO_MONTHS = f"""
+SELECT date_trunc('month', transaction_date)::date AS month,
+       count(*) AS applications,
+       count(decision) AS scored,
+       count(*) FILTER (WHERE decision = 'approve') AS approved,
+       count(*) FILTER (WHERE decision = 'review') AS review,
+       count(default_flag) FILTER (WHERE observed_at <= current_date) AS matured,
+       count(*) FILTER (WHERE default_flag AND observed_at <= current_date) AS defaults
+FROM {SCHEMA}.v_portfolio
+GROUP BY 1
+ORDER BY 1 DESC
+LIMIT 12
+"""
+NO_PORTFOLIO = "Le portefeuille n'est pas chargé : lancez make db-load puis make db-score."
 
 
 class Credentials(BaseModel):
@@ -268,6 +286,25 @@ def turn(question: str, answer: Answer) -> dict[str, Any]:
     }
 
 
+def portfolio_months(rows: list[Any]) -> dict[str, Any]:
+    """The tiles' monthly series, oldest first. A rate is None when its month has
+    nothing to divide by (no scored or no matured loan), never 0."""
+
+    def rate(part: int, whole: int) -> float | None:
+        return part / whole if whole else None
+
+    rows = sorted(rows, key=lambda row: row.month)
+    return {
+        "months": [row.month.isoformat()[:7] for row in rows],
+        "applications": [row.applications for row in rows],
+        "scored": [row.scored for row in rows],
+        "acceptance_rate": [rate(row.approved, row.scored) for row in rows],
+        "review_rate": [rate(row.review, row.scored) for row in rows],
+        "matured": [row.matured for row in rows],
+        "default_rate": [rate(row.defaults, row.matured) for row in rows],
+    }
+
+
 # --------------------------------------------------------------------------- #
 # The app
 # --------------------------------------------------------------------------- #
@@ -282,7 +319,13 @@ def create_web_app(
     secret = session_secret(settings)
     users = settings.resolve(settings.app_users_file)
     charts = (settings.resolve(settings.artifacts_dir) / "figures" / "agent").resolve()
-    engines: dict[str, Any] = {}  # created on the first question, shared afterwards
+    engines: dict[str, Any] = {}  # created on the first request, shared afterwards
+
+    def engine(role: str) -> Any:
+        if not engines:
+            engines["engine"] = create_db_engine(readonly=True)
+            engines["writer"] = create_db_engine()
+        return engines[role]
 
     app = FastAPI(title="BNPL copilot web backend", docs_url=None, redoc_url=None)
 
@@ -325,22 +368,30 @@ def create_web_app(
 
     @app.post("/api/ask")
     def ask(question: Question, user: Annotated[str, Depends(current_user)]) -> dict[str, Any]:
-        if not engines:
-            engines["engine"] = create_db_engine(readonly=True)
-            engines["writer"] = create_db_engine()
         try:
             answer = ask_orchestrator(
                 question.question,
                 settings,
                 config,
                 user,
-                engine=engines["engine"],
-                writer=engines["writer"],
+                engine=engine("engine"),
+                writer=engine("writer"),
                 client=client,
             )
         except Exception as exc:  # shown to the analyst, who may rephrase
             raise HTTPException(502, f"Les agents n'ont pas pu répondre : {exc}") from exc
         return turn(question.question, answer)
+
+    @app.get("/api/portfolio")
+    def portfolio(user: Annotated[str, Depends(current_user)]) -> dict[str, Any]:
+        try:
+            with engine("engine").connect() as connection:
+                rows = connection.execute(text(PORTFOLIO_MONTHS)).all()
+        except SQLAlchemyError as exc:
+            raise HTTPException(503, NO_PORTFOLIO) from exc
+        if not rows:
+            raise HTTPException(503, NO_PORTFOLIO)
+        return portfolio_months(rows)
 
     @app.get("/api/charts/{name}")
     def chart(name: str, user: Annotated[str, Depends(current_user)]) -> FileResponse:

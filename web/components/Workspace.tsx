@@ -654,12 +654,8 @@ export default function Workspace({ account }: { account: ReactNode }) {
             ) : (
               <section className={styles.card} aria-labelledby="empty-title">
                 <h2 id="empty-title" className={styles.question}>
-                  Que voulez-vous vérifier ?
+                  Par où commencer l’analyse ?
                 </h2>
-                <p className={styles.lead}>
-                  Les agents interrogent le portefeuille, expliquent un score ou simulent une relance. Chaque chiffre de
-                  leur réponse renvoie à sa source, dans la colonne de droite.
-                </p>
                 <ul className={styles.examples}>
                   {EXAMPLES.map((e) => (
                     <li key={e.question}>

@@ -162,7 +162,6 @@
   font-family: var(--font-display); font-size: var(--t-xl); line-height: var(--l-xl); font-weight: 600;
   outline: none;
 }
-.lead { max-width: 62ch; color: var(--text-2); }
 
 /* Compact run timeline */
 .run {

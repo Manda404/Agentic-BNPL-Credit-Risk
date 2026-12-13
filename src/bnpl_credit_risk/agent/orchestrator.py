@@ -102,7 +102,18 @@ def orchestrator_tools(
                     store[ref] = {"agent": agent, "tool": call["tool"], "data": data}
                 steps.append(step)
             data = {"answer": answer.text, "stop_reason": answer.stop_reason, "tool_results": steps}
-            return ToolResult(data=data, source=agent)
+            run = {
+                "started_ms": answer.started_ms,
+                "ended_ms": answer.ended_ms,
+                "cost_usd": answer.cost_usd,
+                "stop_reason": answer.stop_reason,
+                "model_calls": answer.model_calls,
+                "tool_calls": [
+                    {k: call[k] for k in ("tool", "turn", "started_ms", "ended_ms", "is_error")}
+                    for call in answer.tool_calls
+                ],
+            }
+            return ToolResult(data=data, source=agent, run=run)
 
         return run
 

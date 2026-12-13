@@ -162,3 +162,23 @@ def test_the_model_receives_its_tools_and_the_tool_results(engine, test_settings
     assert "Unknown view x" in result["content"]
     assert answer.trace_id is None  # tracking disabled in the test configuration
     assert [row["tool"] for row in audit_rows(engine)] == ["count_rows"]  # failures are logged too
+
+
+def test_each_model_and_tool_call_is_timed_in_order(engine, test_settings, config) -> None:
+    answer = ask_with(None, engine, test_settings, config)
+
+    first, last = answer.model_calls
+    (call,) = answer.tool_calls
+    assert [first["turn"], call["turn"], last["turn"]] == [1, 1, 2]
+    times = [
+        answer.started_ms,
+        first["started_ms"],
+        first["ended_ms"],
+        call["started_ms"],
+        call["ended_ms"],
+        last["started_ms"],
+        last["ended_ms"],
+        answer.ended_ms,
+    ]
+    assert times == sorted(times)
+    assert "run" not in call  # a plain tool has nothing behind it

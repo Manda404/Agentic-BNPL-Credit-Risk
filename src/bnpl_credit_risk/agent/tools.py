@@ -24,6 +24,9 @@ class ToolResult:
     source: str  # views or module the data was read from
     model_version: str | None = None
     sql: str | None = None
+    # How the result was made (a specialist's own calls and timings): for the app, never
+    # sent to the model, so it is neither read nor cited as a figure's source.
+    run: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -46,20 +49,23 @@ class Tool:
 
 def run_tool(
     tool: Tool, arguments: dict[str, Any], context: AuditContext, mlflow: Any | None = None
-) -> tuple[str, bool]:
-    """Run one tool call; return the content of its `tool_result` and whether it failed."""
+) -> tuple[str, bool, dict[str, Any] | None]:
+    """Run one tool call; return the content of its `tool_result`, whether it failed,
+    and the result's `run` (kept out of the content)."""
     span = mlflow.start_span(name=tool.name, span_type="TOOL") if mlflow else nullcontext()
     with span as live:
         try:
             result = tool.run(**arguments)
         except Exception as exc:  # the model reads the error and can try another call
             record_tool_call(context, tool.name, arguments, None, None)
-            content, failed = f"{type(exc).__name__}: {exc}", True
+            content, failed, run = f"{type(exc).__name__}: {exc}", True, None
         else:
             record_tool_call(context, tool.name, arguments, result.sql, result.model_version)
-            content, failed = json.dumps(asdict(result), default=str), False
+            payload = asdict(result)
+            run = payload.pop("run")
+            content, failed = json.dumps(payload, default=str), False
         if live is not None:
             live.set_inputs(arguments)
             live.set_outputs(content)
             live.set_attribute("is_error", failed)
-    return content, failed
+    return content, failed, run

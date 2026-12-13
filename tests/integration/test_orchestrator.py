@@ -54,6 +54,13 @@ def test_the_orchestrator_delegates_and_keeps_the_specialists_tool_results(
     assert len(outputs) == 1 and '"rows": [[200]]' in outputs[0]  # the SQL result, not the text
     assert unsupported_figures(answer.text, outputs) == []
     assert unsupported_figures("There are 201 applications.", outputs) == ["201"]
+    (delegation,) = answer.tool_calls
+    run = delegation["run"]  # the specialist's own calls, timed, inside the delegation
+    assert [c["tool"] for c in run["tool_calls"]] == ["run_select"]
+    assert delegation["started_ms"] <= run["started_ms"] <= run["ended_ms"]
+    assert run["ended_ms"] <= delegation["ended_ms"]
+    assert run["cost_usd"] == pytest.approx(0.012) and len(run["model_calls"]) == 2
+    assert "started_ms" not in delegation["output"]  # timings never reach the model
     with loaded.connect() as connection:
         calls = connection.execute(
             text(f"SELECT agent, tool, question FROM {SCHEMA}.audit_log ORDER BY event_id")

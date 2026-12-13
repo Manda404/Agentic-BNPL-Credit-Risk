@@ -10,10 +10,11 @@ Credentials: `ANTHROPIC_API_KEY` in .env, or `ant auth login` once.
 
 from __future__ import annotations
 
+import time
 from collections import Counter
 from collections.abc import Sequence
 from contextlib import nullcontext
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import anthropic
@@ -54,6 +55,14 @@ class Answer:
     cost_usd: float | None  # None when a model without a known price answered
     prompt_version: str
     trace_id: str | None
+    # Monotonic clock in milliseconds (time.perf_counter): only differences mean anything.
+    started_ms: float = 0.0
+    ended_ms: float = 0.0
+    model_calls: list[dict[str, Any]] = field(default_factory=list)  # turn, started_ms, ended_ms
+
+
+def now_ms() -> float:
+    return time.perf_counter() * 1000
 
 
 def ask(
@@ -83,11 +92,15 @@ def ask(
     usage: Counter[str] = Counter()
     cost: float | None = 0.0
     calls: list[dict[str, Any]] = []
+    model_calls: list[dict[str, Any]] = []
+    started = now_ms()
 
     root = mlflow.start_span(name=agent, span_type="AGENT") if mlflow else nullcontext()
     with root as trace:
-        for _ in range(MAX_TURNS):
+        for turn_number in range(1, MAX_TURNS + 1):
+            asked = now_ms()
             response = _call_model(client, prompt, tools, messages, mlflow)
+            model_calls.append({"turn": turn_number, "started_ms": asked, "ended_ms": now_ms()})
             turn = {field: getattr(response.usage, field) or 0 for field in USAGE_FIELDS}
             usage.update(turn)
             price = PRICES.get(response.model)
@@ -101,18 +114,24 @@ def ask(
                 if block.type != "tool_use":
                     continue
                 tool = by_name.get(block.name)
+                run_started = now_ms()
+                run = None
                 if tool is None:
                     content, failed = f"Unknown tool {block.name}", True
                 else:
-                    content, failed = run_tool(tool, block.input, context, mlflow)
-                calls.append(
-                    {
-                        "tool": block.name,
-                        "input": block.input,
-                        "output": content,
-                        "is_error": failed,
-                    }
-                )
+                    content, failed, run = run_tool(tool, block.input, context, mlflow)
+                call = {
+                    "tool": block.name,
+                    "input": block.input,
+                    "output": content,
+                    "is_error": failed,
+                    "turn": turn_number,
+                    "started_ms": run_started,
+                    "ended_ms": now_ms(),
+                }
+                if run is not None:
+                    call["run"] = run
+                calls.append(call)
                 results.append(
                     {
                         "type": "tool_result",
@@ -148,6 +167,9 @@ def ask(
         cost_usd=cost,
         prompt_version=prompt.version,
         trace_id=mlflow.get_last_active_trace_id() if mlflow else None,
+        started_ms=started,
+        ended_ms=now_ms(),
+        model_calls=model_calls,
     )
 
 

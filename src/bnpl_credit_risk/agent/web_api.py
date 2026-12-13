@@ -13,25 +13,28 @@ to `#unsupported` when no tool gave it.
 
 # No `from __future__ import annotations`: FastAPI must resolve the route annotations,
 # which name the local dependency `current_user`.
+import asyncio
 import base64
 import hashlib
 import hmac
 import json
+import queue
 import re
 import secrets
+import threading
 import time
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import Depends, FastAPI, Header, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from bnpl_credit_risk.agent.auth import add_user, sign_in
 from bnpl_credit_risk.agent.figures import figure_sources
-from bnpl_credit_risk.agent.llm import Answer
+from bnpl_credit_risk.agent.llm import RUN, Answer, Run, StoppedError, now_ms
 from bnpl_credit_risk.agent.orchestrator import ask_orchestrator, tool_outputs
 from bnpl_credit_risk.agent.steps import Step, answer_steps
 from bnpl_credit_risk.data_platform.db import SCHEMA, create_db_engine
@@ -71,6 +74,8 @@ GROUP BY 1
 ORDER BY 1 DESC
 LIMIT 12
 """
+STREAM_SECONDS = 240  # a live question is stopped past this (the Next route allows 300)
+PING_SECONDS = 15  # a comment line keeps idle proxies from closing the stream
 NO_PORTFOLIO = "Le portefeuille n'est pas chargé : lancez make db-load puis make db-score."
 
 
@@ -189,6 +194,13 @@ def summary(value: Any) -> str:
     return text if len(text) <= SUMMARY_CHARS else text[: SUMMARY_CHARS - 1] + "…"
 
 
+def step_agent(agent: str, tool: str | None) -> str:
+    """Whom a step belongs to: a delegation is its specialist's, a chart is make_chart's."""
+    if tool and tool.startswith("ask_"):
+        return tool.removeprefix("ask_")
+    return "make_chart" if tool == "make_chart" else agent
+
+
 def trace(answer: Answer) -> tuple[list[dict[str, Any]], list[str]]:
     """How the answer was made, step by step, and the step behind each note (in the
     order of `answer_steps`). Times in ms since the question arrived."""
@@ -228,9 +240,7 @@ def trace(answer: Answer) -> tuple[list[dict[str, Any]], list[str]]:
             add(None, "orchestrator", call)
             continue
         delegated = call["tool"].startswith("ask_")
-        agent = call["tool"].removeprefix("ask_") if delegated else call["tool"]
-        if agent not in ("make_chart", "sql_agent", "explain_agent", "decision_agent"):
-            agent = "orchestrator"
+        agent = step_agent("orchestrator", call["tool"])
         run = call.get("run")
         output = call["output"]
         if delegated and not call["is_error"]:
@@ -305,6 +315,14 @@ def portfolio_months(rows: list[Any]) -> dict[str, Any]:
     }
 
 
+def sse(item: dict[str, Any]) -> str:
+    """One server-sent event; a live step names its agent as the trace does."""
+    event = item.pop("event")
+    if event == "step_started":
+        item["agent"] = step_agent(item["agent"], item["tool"])
+    return f"event: {event}\ndata: {json.dumps(item, default=str, ensure_ascii=False)}\n\n"
+
+
 # --------------------------------------------------------------------------- #
 # The app
 # --------------------------------------------------------------------------- #
@@ -366,21 +384,71 @@ def create_web_app(
     def me(user: Annotated[str, Depends(current_user)]) -> dict[str, str]:
         return {"user": user}
 
+    def answer(question: str, user: str) -> dict[str, Any]:
+        result = ask_orchestrator(
+            question,
+            settings,
+            config,
+            user,
+            engine=engine("engine"),
+            writer=engine("writer"),
+            client=client,
+        )
+        return turn(question, result)
+
     @app.post("/api/ask")
     def ask(question: Question, user: Annotated[str, Depends(current_user)]) -> dict[str, Any]:
         try:
-            answer = ask_orchestrator(
-                question.question,
-                settings,
-                config,
-                user,
-                engine=engine("engine"),
-                writer=engine("writer"),
-                client=client,
-            )
+            return answer(question.question, user)
         except Exception as exc:  # shown to the analyst, who may rephrase
             raise HTTPException(502, f"Les agents n'ont pas pu répondre : {exc}") from exc
-        return turn(question.question, answer)
+
+    @app.post("/api/ask/stream")
+    def ask_stream(
+        question: Question, request: Request, user: Annotated[str, Depends(current_user)]
+    ) -> StreamingResponse:
+        """The same answer, with each step sent as it starts and ends (server-sent
+        events: step_started, step_ended, then answer or error). The work stops at its
+        next step when the browser leaves or after STREAM_SECONDS."""
+        events: queue.Queue[dict[str, Any] | None] = queue.Queue()
+        run = Run(on_event=events.put, deadline_ms=now_ms() + STREAM_SECONDS * 1000)
+
+        def work() -> None:
+            RUN.set(run)  # this thread only: the specialists' steps are sent too
+            try:
+                events.put({"event": "answer", **answer(question.question, user)})
+            except StoppedError as exc:
+                events.put({"event": "error", "detail": str(exc)})
+            except Exception as exc:
+                events.put(
+                    {"event": "error", "detail": f"Les agents n'ont pas pu répondre : {exc}"}
+                )
+            finally:
+                events.put(None)
+
+        threading.Thread(target=work, daemon=True).start()
+
+        async def stream() -> Any:
+            try:
+                while True:
+                    try:
+                        item = await asyncio.to_thread(events.get, timeout=PING_SECONDS)
+                    except queue.Empty:
+                        if await request.is_disconnected():
+                            return
+                        yield ": ping\n\n"
+                        continue
+                    if item is None:
+                        return
+                    yield sse(item)
+            finally:  # done, or the browser left: no new model call is paid for
+                run.cancel.set()
+
+        return StreamingResponse(
+            stream(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
+        )
 
     @app.get("/api/portfolio")
     def portfolio(user: Annotated[str, Depends(current_user)]) -> dict[str, Any]:

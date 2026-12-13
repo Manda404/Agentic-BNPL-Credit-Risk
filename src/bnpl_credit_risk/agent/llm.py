@@ -10,10 +10,13 @@ Credentials: `ANTHROPIC_API_KEY` in .env, or `ant auth login` once.
 
 from __future__ import annotations
 
+import math
+import threading
 import time
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from contextlib import nullcontext
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -65,6 +68,33 @@ def now_ms() -> float:
     return time.perf_counter() * 1000
 
 
+class StoppedError(RuntimeError):
+    """The question was abandoned (the analyst left) or ran past its deadline."""
+
+
+@dataclass
+class Run:
+    """A question answered live: where its steps are sent as they start and end, and
+    when to stop. Set in `RUN` by the caller; the specialists' own `ask` see it too."""
+
+    on_event: Callable[[dict[str, Any]], None]
+    cancel: threading.Event = field(default_factory=threading.Event)
+    deadline_ms: float = math.inf
+    origin_ms: float = field(default_factory=now_ms)
+
+    def check(self) -> None:
+        """Checked before every model and tool call: a call already made is not
+        interrupted, but no new one is paid for."""
+        if self.cancel.is_set():
+            raise StoppedError("La question a été abandonnée.")
+        if now_ms() > self.deadline_ms:
+            raise StoppedError("Les agents ont dépassé le temps alloué à une question.")
+
+
+RUN: ContextVar[Run | None] = ContextVar("bnpl_run", default=None)
+STEP: ContextVar[str | None] = ContextVar("bnpl_step", default=None)  # the call being run
+
+
 def ask(
     question: str,
     *,
@@ -94,13 +124,47 @@ def ask(
     calls: list[dict[str, Any]] = []
     model_calls: list[dict[str, Any]] = []
     started = now_ms()
+    live, parent = RUN.get(), STEP.get()
+    count = 0  # step ids as the trace numbers them: s1, s2… or <parent>.1, <parent>.2…
+
+    def begin(tool: str | None, turn: int) -> str:
+        nonlocal count
+        count += 1
+        step = f"{parent}.{count}" if parent else f"s{count}"
+        if live is not None:
+            live.check()
+            live.on_event(
+                {
+                    "event": "step_started",
+                    "id": step,
+                    "parent": parent,
+                    "agent": agent,
+                    "tool": tool,
+                    "turn": turn,
+                    "started_ms": round(now_ms() - live.origin_ms),
+                }
+            )
+        return step
+
+    def end(step: str, failed: bool = False) -> None:
+        if live is not None:
+            live.on_event(
+                {
+                    "event": "step_ended",
+                    "id": step,
+                    "ended_ms": round(now_ms() - live.origin_ms),
+                    "status": "error" if failed else "ok",
+                }
+            )
 
     root = mlflow.start_span(name=agent, span_type="AGENT") if mlflow else nullcontext()
     with root as trace:
         for turn_number in range(1, MAX_TURNS + 1):
+            step = begin(None, turn_number)
             asked = now_ms()
             response = _call_model(client, prompt, tools, messages, mlflow)
             model_calls.append({"turn": turn_number, "started_ms": asked, "ended_ms": now_ms()})
+            end(step)
             turn = {field: getattr(response.usage, field) or 0 for field in USAGE_FIELDS}
             usage.update(turn)
             price = PRICES.get(response.model)
@@ -114,12 +178,18 @@ def ask(
                 if block.type != "tool_use":
                     continue
                 tool = by_name.get(block.name)
+                step = begin(block.name, turn_number)
                 run_started = now_ms()
                 run = None
                 if tool is None:
                     content, failed = f"Unknown tool {block.name}", True
                 else:
-                    content, failed, run = run_tool(tool, block.input, context, mlflow)
+                    current = STEP.set(step)  # a specialist's own steps go under this one
+                    try:
+                        content, failed, run = run_tool(tool, block.input, context, mlflow)
+                    finally:
+                        STEP.reset(current)
+                end(step, failed)
                 call = {
                     "tool": block.name,
                     "input": block.input,

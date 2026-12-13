@@ -212,3 +212,90 @@ def test_the_portfolio_tiles_read_the_database_for_a_signed_in_user(
     matured = last[pd.to_datetime(last["observed_at"]) <= pd.Timestamp.today()]
     expected = matured["default_flag"].mean() if len(matured) else None
     assert series["default_rate"][-1] == (pytest.approx(expected) if expected is not None else None)
+
+
+def sql_playback() -> PlaybackClient:
+    return PlaybackClient(
+        reply("tool_use", tool_use("ask_sql_agent", question="How many applications?")),
+        reply("tool_use", tool_use("run_select", sql=COUNT)),
+        reply("end_turn", {"type": "text", "text": "200 applications."}),
+        reply("end_turn", {"type": "text", "text": "There are 200 applications."}),
+    )
+
+
+def test_a_live_question_sends_each_step_then_the_answer(
+    loaded, agent, test_settings, config, tmp_path, monkeypatch
+) -> None:
+    settings = test_settings.model_copy(
+        update={
+            "app_users_file": str(tmp_path / "users"),
+            "web_secret_file": str(tmp_path / "secret"),
+        }
+    )
+    monkeypatch.setattr(
+        web_api, "create_db_engine", lambda readonly=False: agent if readonly else loaded
+    )
+    http = TestClient(web_api.create_web_app(settings, config, sql_playback()))
+    question = {"question": "How many applications?"}
+    assert http.post("/api/ask/stream", json=question).status_code == 401
+    token = http.post("/api/users", json={"name": "cleo", "password": "x" * 12}).json()["token"]
+
+    response = http.post(
+        "/api/ask/stream", json=question, headers={"Authorization": f"Bearer {token}"}
+    )
+
+    assert response.headers["content-type"].startswith("text/event-stream")
+    assert response.headers["x-accel-buffering"] == "no"
+    events = [
+        (block.split("\n")[0].removeprefix("event: "), json.loads(block.split("\n")[1][6:]))
+        for block in response.text.strip().split("\n\n")
+        if block.startswith("event:")
+    ]
+    live = [(name, data["id"]) for name, data in events[:-1]]
+    assert live == [
+        ("step_started", "s1"),
+        ("step_ended", "s1"),
+        ("step_started", "s2"),
+        ("step_started", "s2.1"),
+        ("step_ended", "s2.1"),
+        ("step_started", "s2.2"),
+        ("step_ended", "s2.2"),
+        ("step_started", "s2.3"),
+        ("step_ended", "s2.3"),
+        ("step_ended", "s2"),
+        ("step_started", "s3"),
+        ("step_ended", "s3"),
+    ]
+    started = {data["id"]: data for name, data in events if name == "step_started"}
+    assert started["s2"]["agent"] == "sql_agent" and started["s2.2"]["tool"] == "run_select"
+    name, final = events[-1]
+    assert name == "answer" and final["answer"] == "There are [200](#note-1) applications."
+    # The live steps are the trace's: the app swaps one for the other.
+    assert [s["id"] for s in final["trace"]] == list(started)
+
+
+def test_a_live_question_stops_at_its_next_step_once_abandoned(
+    loaded, agent, test_settings, config
+) -> None:
+    from bnpl_credit_risk.agent.llm import RUN, Run, StoppedError, now_ms
+
+    client = sql_playback()
+
+    def leave_during_the_query(event: dict) -> None:
+        if event.get("tool") == "run_select":
+            run.cancel.set()  # the analyst closes the tab while the SQL runs
+
+    run = Run(on_event=leave_during_the_query)
+    token = RUN.set(run)
+    try:
+        with pytest.raises(StoppedError):
+            ask_orchestrator("x", test_settings, config, "a", agent, loaded, client)
+        assert len(client.requests) == 2  # the query finished; no model call after it
+
+        late = sql_playback()
+        RUN.set(Run(on_event=lambda event: None, deadline_ms=now_ms() - 1))
+        with pytest.raises(StoppedError, match="temps"):
+            ask_orchestrator("x", test_settings, config, "a", agent, loaded, late)
+        assert late.requests == []
+    finally:
+        RUN.reset(token)

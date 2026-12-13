@@ -424,6 +424,11 @@ def create_web_app(
             raise HTTPException(404, NO_CONVERSATION)
 
     def answer(question: Question, user: str) -> dict[str, Any]:
+        history = (
+            conversations.memory(engine("writer"), user, question.conversation_id)
+            if question.conversation_id is not None
+            else []
+        )
         result = ask_orchestrator(
             question.question,
             settings,
@@ -432,6 +437,7 @@ def create_web_app(
             engine=engine("engine"),
             writer=engine("writer"),
             client=client,
+            history=history,
         )
         reply = turn(question.question, result)
         try:  # the answer is shown even when it cannot be kept

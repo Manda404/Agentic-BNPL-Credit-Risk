@@ -107,9 +107,11 @@ def ask(
     audit_engine: Engine | None = None,
     client: Any | None = None,
     max_turns: int = MAX_TURNS,
+    history: Sequence[tuple[str, str]] = (),
 ) -> Answer:
     """Let the agent answer `question`, calling its tools as often as it needs, in at
-    most `max_turns` model calls."""
+    most `max_turns` model calls. `history`: the earlier questions and answers of the
+    conversation, oldest first, sent before the question."""
     key = settings.anthropic_api_key
     if client is None:
         client = anthropic.Anthropic(api_key=key.get_secret_value() if key else None)
@@ -120,7 +122,14 @@ def ask(
     context = AuditContext(audit_engine or create_db_engine(), user_name, agent, question)
     mlflow = MLflowTracker(config).tracing()
     by_name = {tool.name: tool for tool in tools}
-    messages: list[dict[str, Any]] = [{"role": "user", "content": question}]
+    messages: list[dict[str, Any]] = [
+        *(
+            {"role": role, "content": content}
+            for asked, answered in history
+            for role, content in (("user", asked), ("assistant", answered))
+        ),
+        {"role": "user", "content": question},
+    ]
     usage: Counter[str] = Counter()
     cost: float | None = 0.0
     calls: list[dict[str, Any]] = []

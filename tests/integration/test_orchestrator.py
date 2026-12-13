@@ -373,6 +373,14 @@ def test_each_reply_is_kept_in_its_conversation_and_only_its_owner_sees_it(
         "/api/ask", json={"question": "And now?", "conversation_id": kept}, headers=alice
     ).json()
     assert (second["conversation_id"], second["saved"]) == (kept, True)
+    # The orchestrator read the conversation so far before the follow-up, without links.
+    assert first["answer"] == "There are [200](#note-1) applications."
+    assert client.requests[4]["messages"] == [
+        {"role": "user", "content": "How many applications?"},
+        {"role": "assistant", "content": "There are 200 applications."},
+        {"role": "user", "content": "And now?"},
+    ]
+    assert len(client.requests[0]["messages"]) == 1  # a new conversation: no memory
 
     (listed,) = http.get("/api/conversations", headers=alice).json()
     assert (listed["id"], listed["title"], listed["turns"]) == (kept, "How many applications?", 2)

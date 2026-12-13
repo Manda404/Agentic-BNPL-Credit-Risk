@@ -150,3 +150,10 @@ def test_a_turn_without_a_known_price_leaves_the_total_unknown() -> None:
     turns = [{"tool": None, "cost_usd": 0.1}, {"tool": "run_select", "cost_usd": None}]
     assert total_cost(turns) == 0.1  # a tool call costs nothing by itself
     assert total_cost([*turns, {"tool": None, "cost_usd": None}]) is None
+
+
+def test_the_memory_keeps_the_answer_text_without_its_note_links() -> None:
+    from bnpl_credit_risk.agent.conversations import NOTE_LINK
+
+    written = "La demande [55](#note-1) a une PD de [0,62](#note-2), pas [0,7](#unsupported)."
+    assert NOTE_LINK.sub(r"\1", written) == "La demande 55 a une PD de 0,62, pas 0,7."

@@ -12,7 +12,7 @@ trace sits inside the orchestrator's in MLflow.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from sqlalchemy import Engine
@@ -154,8 +154,10 @@ def ask_orchestrator(
     engine: Engine | None = None,
     writer: Engine | None = None,
     client: Any | None = None,
+    history: Sequence[tuple[str, str]] = (),
 ) -> Answer:
-    """Answer a full question, calling the specialists it needs."""
+    """Answer a full question, calling the specialists it needs; `history` is the
+    conversation so far (question, answer), oldest first."""
     writer = writer or create_db_engine()
     return ask(
         question,
@@ -174,4 +176,5 @@ def ask_orchestrator(
         config=config,
         audit_engine=writer,
         client=client,
+        history=history,
     )

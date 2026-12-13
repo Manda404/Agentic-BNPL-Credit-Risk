@@ -6,6 +6,7 @@ as one that does not exist (None, or False), so its id tells nothing.
 
 from __future__ import annotations
 
+import re
 from typing import Any, cast
 
 from sqlalchemy import Engine, Table, delete, func, insert, select, update
@@ -13,6 +14,9 @@ from sqlalchemy import Engine, Table, delete, func, insert, select, update
 from bnpl_credit_risk.data_platform.models import Conversation, ConversationTurn
 
 TITLE_CHARS = 120
+MEMORY_TURNS = 5  # the earlier exchanges the orchestrator reads
+MEMORY_CHARS = 2_000  # of each answer: enough for its conclusion, not its whole tables
+NOTE_LINK = re.compile(r"\[([^\]]*)\]\(#(?:note-\d+|unsupported)\)")
 
 conversation = cast(Table, Conversation.__table__)
 turn = cast(Table, ConversationTurn.__table__)
@@ -124,3 +128,19 @@ def delete_conversation(engine: Engine, user: str, conversation_id: int) -> bool
             )
         ).rowcount
     return bool(deleted)
+
+
+def memory(
+    engine: Engine, user: str, conversation_id: int, turns: int = MEMORY_TURNS
+) -> list[tuple[str, str]]:
+    """The last `turns` questions and answers of the user's conversation, oldest first,
+    the answers without their note links and cut at MEMORY_CHARS."""
+    with engine.connect() as connection:
+        rows = connection.execute(
+            select(turn.c.question, turn.c.reply["answer"].astext)
+            .join(conversation, conversation.c.conversation_id == turn.c.conversation_id)
+            .where(turn.c.conversation_id == conversation_id, conversation.c.user_name == user)
+            .order_by(turn.c.position.desc())
+            .limit(turns)
+        ).all()
+    return [(str(q), NOTE_LINK.sub(r"\1", str(a or ""))[:MEMORY_CHARS]) for q, a in reversed(rows)]

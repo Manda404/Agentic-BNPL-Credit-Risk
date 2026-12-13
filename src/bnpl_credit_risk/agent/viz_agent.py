@@ -203,9 +203,15 @@ def frame_of(ref: str, store: dict[str, dict[str, Any]]) -> pd.DataFrame:
             f"No tool result {ref!r}: a chart only draws a result a specialist returned "
             f"({sorted(store) or 'none yet'})"
         )
-    frame = table_of(store[ref]["data"])
+    data = store[ref]["data"]
+    frame = table_of(data)
     if frame is None:
         raise ValueError(f"{ref} is not a table: draw it with make_chart")
+    if isinstance(data, dict) and data.get("truncated"):
+        raise ValueError(
+            f"{ref} was cut at {len(frame)} rows: a chart of it would leave rows out. Say "
+            "that the rows must be aggregated first (counts or means by group or by bin)"
+        )
     if len(frame) > MAX_ROWS:
         raise ValueError(f"{ref} has {len(frame)} rows, more than {MAX_ROWS}: ask for fewer")
     return frame
@@ -390,6 +396,25 @@ def _result(
     return ToolResult(data=data, source=source)
 
 
+def listing(store: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    """Each result by reference: agent, tool, rows and columns (number or text) of a
+    table, the make_chart templates that fit it, and whether it was cut."""
+    listed = {}
+    for ref, result in store.items():
+        frame = table_of(result["data"])
+        listed[ref] = {
+            "agent": result["agent"],
+            "tool": result["tool"],
+            "rows": None if frame is None else len(frame),
+            "columns": None
+            if frame is None
+            else {str(c): "number" if _numeric(frame, c) else "text" for c in frame.columns},
+            "make_chart": [k for k, tools in SOURCES.items() if result["tool"] in tools],
+            "truncated": bool(isinstance(result["data"], dict) and result["data"].get("truncated")),
+        }
+    return listed
+
+
 def viz_tools(store: dict[str, dict[str, Any]], directory: Path, charts: list[str]) -> list[Tool]:
     """The agent's tools over the results of `store` (reference -> {agent, tool, data});
     `charts` lists the charts drawn for the question, at most MAX_CHARTS."""
@@ -399,20 +424,7 @@ def viz_tools(store: dict[str, dict[str, Any]], directory: Path, charts: list[st
             raise ValueError(f"{MAX_CHARTS} charts already drawn for this question: no more")
 
     def list_results() -> ToolResult:
-        listed = {}
-        for ref, result in store.items():
-            frame = table_of(result["data"])
-            templates = [k for k, tools in SOURCES.items() if result["tool"] in tools]
-            listed[ref] = {
-                "agent": result["agent"],
-                "tool": result["tool"],
-                "rows": None if frame is None else len(frame),
-                "columns": None
-                if frame is None
-                else {str(c): "number" if _numeric(frame, c) else "text" for c in frame.columns},
-                "make_chart": templates,
-            }
-        return ToolResult(data=listed, source="results of the other agents")
+        return ToolResult(data=listing(store), source="results of the other agents")
 
     def plot(
         kind: str,
@@ -606,10 +618,12 @@ def ask_viz_agent(
     audit_engine: Engine | None = None,
     client: Any | None = None,
 ) -> Answer:
-    """Draw what `question` asks from the results in `store`."""
+    """Draw what `question` asks from the results in `store`. The results are listed
+    with the request: no model turn is spent asking for them."""
     directory = settings.resolve(settings.artifacts_dir) / "figures" / "agent"
+    results = json.dumps(listing(store), ensure_ascii=False)
     return ask(
-        question,
+        f"{question}\n\nResults you can draw (list_results): {results}",
         agent=AGENT,
         prompt=viz_prompt(),
         tools=viz_tools(store, directory, charts),

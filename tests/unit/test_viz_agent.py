@@ -216,6 +216,7 @@ def test_lists_each_result_with_its_columns_and_templates(tmp_path) -> None:
         "rows": None,
         "columns": None,
         "make_chart": ["gain_vs_uplift"],
+        "truncated": False,
     }
 
 
@@ -309,3 +310,10 @@ def test_a_summary_quotes_only_figures_the_result_gives(tmp_path) -> None:
     assert data["summary"] == "La demande 4 culmine à 0,7."
     with pytest.raises(ValueError, match="no result gives"):
         plot(tmp_path, kind="bar", x="application_id", y="pd", summary="Une moyenne de 0,42.")
+
+
+def test_a_truncated_result_is_not_drawn(tmp_path) -> None:
+    cut = {**PORTFOLIO, "data": {**PORTFOLIO["data"], "truncated": True}}
+    assert tools(tmp_path, {"r1": cut})["list_results"].run().data["r1"]["truncated"] is True
+    with pytest.raises(ValueError, match="aggregated first"):
+        plot(tmp_path, {"r1": cut}, kind="histogram", x="pd")

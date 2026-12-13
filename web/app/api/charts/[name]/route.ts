@@ -6,6 +6,6 @@ export async function GET(request: NextRequest, ctx: { params: Promise<{ name: s
   const response = await backend(`/api/charts/${encodeURIComponent(name)}`, {}, sessionToken(request));
   if (!response.ok) return new Response(null, { status: response.status });
   return new Response(response.body, {
-    headers: { "Content-Type": "image/png", "Cache-Control": "private, max-age=3600" },
+    headers: { "Content-Type": "application/json", "Cache-Control": "private, max-age=3600" },
   });
 }

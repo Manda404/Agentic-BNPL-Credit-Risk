@@ -42,7 +42,7 @@ from bnpl_credit_risk.data_platform.db import SCHEMA, create_db_engine
 from bnpl_credit_risk.settings import ProjectConfig, Settings, get_settings, load_config
 
 SESSION_HOURS = 12
-CHART_NAME = re.compile(r"^[\w.-]+\.png$")
+CHART_NAME = re.compile(r"^[\w.-]+\.json$")
 # Dates and model versions (2026-12-08_222133) are identifiers: no note call inside them.
 IDENTIFIER = re.compile(r"\d{4}-\d{2}-\d{2}(?:[_T][\d:]+)?")
 MAX_TABLE_ROWS = 200  # shown under a note; the agent itself reads at most this many
@@ -58,7 +58,7 @@ DATA_KEYS = (
     "other_contribution",
     "shap_contributions",
 )
-MAX_CHART_VALUES = 20_000  # characters of JSON; a bigger chart keeps only its image
+MAX_CHART_VALUES = 20_000  # characters of JSON; a bigger chart keeps only its figure
 SUMMARY_CHARS = 300  # a step's input and output in the trace: customer data, kept short
 # The portfolio tiles: a fixed read-only query, no model. A default is counted only once
 # the loan's outcome is known (observed_at reached).
@@ -474,7 +474,7 @@ def create_web_app(
         path = (charts / name).resolve()
         if not CHART_NAME.match(name) or path.parent != charts or not path.is_file():
             raise HTTPException(404, "Graphique introuvable.")
-        return FileResponse(path, media_type="image/png")
+        return FileResponse(path, media_type="application/json")
 
     return app
 

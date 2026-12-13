@@ -3,6 +3,7 @@ values of the tool result it is given, and nothing else."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import numpy as np
@@ -57,7 +58,8 @@ RESULTS = {
 def run(kind: str, ref: str, tmp_path: Path, column: str = "") -> dict:
     tool = chart_tool(RESULTS, tmp_path)
     data = tool.run(kind=kind, ref=ref, column=column, title="t").data
-    assert Path(data["path"]).is_file()
+    figure = json.loads(Path(data["path"]).read_text())  # what the app draws
+    assert figure["data"] and figure["layout"]["title"]["text"] == "t"
     return data
 
 
@@ -67,8 +69,7 @@ def test_pd_distribution_counts_every_row(tmp_path) -> None:
     counts, _ = np.histogram(PDS, bins=BINS)
     assert [b["rows"] for b in data["values"]["bins"]] == counts.tolist()
     points = chart_data("pd_distribution", "run_select", RESULTS["r1"]["data"], "")
-    heights = [p.get_height() for p in draw("pd_distribution", points, "t").axes[0].patches]
-    assert heights == counts.tolist()
+    assert list(draw("pd_distribution", points, "t").data[0].y) == counts.tolist()
 
 
 def test_gain_vs_uplift_draws_the_sensitivity(tmp_path) -> None:
@@ -80,8 +81,7 @@ def test_gain_vs_uplift_draws_the_sensitivity(tmp_path) -> None:
         {"label": 0.3, "value": 4544.6},
     ]
     points = chart_data("gain_vs_uplift", "simulate_campaign", RESULTS["r2"]["data"], "")
-    line = draw("gain_vs_uplift", points, "t").axes[0].lines[0]
-    assert line.get_ydata().tolist() == [682.43, 2227.3, 4544.6]
+    assert list(draw("gain_vs_uplift", points, "t").data[0].y) == [682.43, 2227.3, 4544.6]
 
 
 def test_top_reasons_draws_the_shap_contributions(tmp_path) -> None:
@@ -92,14 +92,30 @@ def test_top_reasons_draws_the_shap_contributions(tmp_path) -> None:
         ("monthly_income", -0.27),
     ]
     points = chart_data("top_reasons", "explain_application", RESULTS["r3"]["data"], "")
-    widths = sorted(p.get_width() for p in draw("top_reasons", points, "t").axes[0].patches)
-    assert widths == [-0.27, 1.2]
+    assert sorted(draw("top_reasons", points, "t").data[0].x) == [-0.27, 1.2]
 
 
 def test_segment_comparison_draws_the_chosen_column_by_group(tmp_path) -> None:
     data = run("segment_comparison", "r4", tmp_path, column="average_pd")
 
     assert [(v["label"], v["value"]) for v in data["values"]] == [("India", 0.41), ("UK", 0.38)]
+
+
+def test_numeric_labels_stay_categories() -> None:
+    points = chart_data(
+        "segment_comparison",
+        "run_select",
+        {"columns": ["application_id", "pd"], "rows": [["55", 0.61], ["161", 0.07]]},
+        "pd",
+    )
+    fig = draw("segment_comparison", points, "t")
+    assert fig.layout.yaxis.type == "category" and list(fig.data[0].y) == ["161", "55"]
+
+
+def test_monthly_labels_stay() -> None:
+    rows = {"columns": ["month", "rate"], "rows": [["2024-11", 0.3], ["2024-12", 0.4]]}
+    points = chart_data("segment_comparison", "run_select", rows, "rate")
+    assert points["label"].tolist() == ["2024-11", "2024-12"]
 
 
 def test_a_chart_only_draws_a_result_a_specialist_returned(tmp_path) -> None:
@@ -112,3 +128,22 @@ def test_a_template_refuses_a_result_of_another_tool(tmp_path) -> None:
         run("gain_vs_uplift", "r1", tmp_path)
     with pytest.raises(ValueError, match="No column"):
         run("segment_comparison", "r4", tmp_path, column="expected_gain")
+
+
+def test_labels_leave_out_what_every_row_shares() -> None:
+    rows = {
+        "columns": ["application_id", "pd", "risk_band", "model_version", "scored_at"],
+        "rows": [
+            [55, 0.61, "High Risk", "2026-12-08_222133", "2026-12-08 21:22:11+00:00"],
+            [77, 0.51, "High Risk", "2026-12-08_222133", "2026-12-08 21:22:11+00:00"],
+            [161, 0.07, "Low Risk", "2026-12-08_222133", "2026-12-08 21:22:11+00:00"],
+        ],
+    }
+    points = chart_data("segment_comparison", "run_select", rows, "pd")
+    assert points["label"].tolist() == ["55 · High Risk", "77 · High Risk", "161 · Low Risk"]
+
+
+def test_rows_alike_keep_their_own_bar() -> None:
+    rows = {"columns": ["band", "pd"], "rows": [["High", 0.6], ["High", 0.5], ["Low", 0.1]]}
+    points = chart_data("segment_comparison", "run_select", rows, "pd")
+    assert points["label"].tolist() == ["High (1)", "High (2)", "Low (3)"]

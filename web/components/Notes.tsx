@@ -3,6 +3,7 @@
 import { motion } from "motion/react";
 import { CircleAlert, FlaskConical, Workflow } from "lucide-react";
 import type { Note, Table } from "@/lib/types";
+import { Chart } from "./Chart";
 import { AGENTS, TOOLS, callRanks, places } from "./labels";
 import styles from "./workspace.module.css";
 
@@ -139,17 +140,7 @@ export default function Notes({ notes, onOpenStep }: { notes: Note[]; onOpenStep
                 ))}
               </ul>
             )}
-            {n.chart && (
-              // eslint-disable-next-line @next/next/no-img-element -- PNG proxied by our own route (8 × 4,5 in)
-              <img
-                className={styles.noteChart}
-                src={n.chart}
-                width={800}
-                height={450}
-                loading="lazy"
-                alt={`Graphique de la note ${n.number}`}
-              />
-            )}
+            {n.chart && <Chart src={n.chart} label={`Graphique de la note ${n.number}`} />}
             {n.sql && (
               <details className={styles.fold}>
                 <summary>Requête SQL</summary>

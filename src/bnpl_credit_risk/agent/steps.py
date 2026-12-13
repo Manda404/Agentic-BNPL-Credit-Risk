@@ -22,7 +22,7 @@ class Step:
     model_version: str | None = None
     sql: str | None = None
     table: pd.DataFrame | None = None
-    chart: str | None = None  # image path
+    chart: str | None = None  # Plotly figure (JSON) path
     error: str | None = None
     ref: str | None = None  # what make_chart calls this result
 

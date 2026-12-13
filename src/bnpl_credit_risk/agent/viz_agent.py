@@ -4,6 +4,7 @@ Every tool result of a specialist gets a reference (r1, r2...) in the orchestrat
 session. `make_chart` takes a template and a reference, never values: a chart can
 only show data a specialist's tool returned, and its result lists the values it
 drew so the answer can be checked. Templates only (decision Q7): no generated code.
+Each chart is a Plotly Express figure saved as JSON, which the web app draws, live.
 
 Templates and the results they read:
 - pd_distribution: a numeric column of `run_select` rows (PD by default), as a histogram.
@@ -20,17 +21,13 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-import matplotlib
+import numpy as np
+import pandas as pd
+import plotly.express as px
+import plotly.graph_objects as go
 
-matplotlib.use("Agg")  # files only, no window
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
-from matplotlib.figure import Figure  # noqa: E402
-from matplotlib.ticker import PercentFormatter  # noqa: E402
-
-from bnpl_credit_risk.agent.tools import Tool, ToolResult  # noqa: E402
-from bnpl_credit_risk.visualization.eda import COLORS, save_and_close  # noqa: E402
+from bnpl_credit_risk.agent.tools import Tool, ToolResult
+from bnpl_credit_risk.visualization.eda import COLORS
 
 TEMPLATES = ("pd_distribution", "gain_vs_uplift", "top_reasons", "segment_comparison")
 SOURCES = {
@@ -76,35 +73,83 @@ def chart_data(kind: str, tool: str, data: Any, column: str) -> pd.DataFrame:
         raise ValueError(f"Column {value!r} is not numeric")
     if kind == "pd_distribution":
         return pd.DataFrame({"label": range(len(numbers)), "value": numbers})
-    groups = [
-        c for c in frame.columns if c != value and not pd.api.types.is_numeric_dtype(frame[c])
+    return pd.DataFrame({"label": labels(frame.drop(columns=value)), "value": numbers})
+
+
+def labels(frame: pd.DataFrame) -> pd.Series:
+    """One label per row: its ids (application_id...), then its text columns. A column
+    with one value for every row (model version, scoring time) names nothing and is
+    left out. Rows still alike get their number, so two bars never merge into one."""
+    ids = [c for c in frame.columns if c == "id" or str(c).endswith("_id")]
+    text = [
+        c
+        for c in frame.columns
+        if c not in ids
+        and not pd.api.types.is_numeric_dtype(frame[c])
+        and (len(frame) < 2 or frame[c].nunique(dropna=False) > 1)
     ]
-    labels = (
-        frame[groups].astype(str).agg(" · ".join, axis=1) if groups else frame.index.astype(str)
-    )
-    return pd.DataFrame({"label": labels, "value": numbers})
+    if not ids + text:
+        return pd.Series([str(i + 1) for i in range(len(frame))], index=frame.index)
+    named = frame[ids + text].astype(str).agg(" · ".join, axis=1)
+    if named.is_unique:
+        return named
+    return named + [f" ({i + 1})" for i in range(len(frame))]
 
 
-def draw(kind: str, points: pd.DataFrame, title: str) -> Figure:
-    fig, ax = plt.subplots(figsize=(8, 4.5))
+def histogram(values: pd.Series) -> tuple[np.ndarray, np.ndarray]:
+    """Counts and bin edges: what pd_distribution draws and what its result lists."""
+    return np.histogram(values, bins=BINS)
+
+
+def draw(kind: str, points: pd.DataFrame, title: str) -> go.Figure:
+    """The template's Plotly Express figure; the app only themes it (colours, font)."""
     if kind == "pd_distribution":
-        ax.hist(points["value"], bins=BINS, color=COLORS["main"], edgecolor="white")
-        ax.set(xlabel="Value", ylabel="Rows")
+        counts, edges = histogram(points["value"])
+        fig = px.bar(
+            x=(edges[:-1] + edges[1:]) / 2, y=counts, labels={"x": "Valeur", "y": "Lignes"}
+        )
+        fig.update_traces(
+            width=np.diff(edges),
+            marker_color=COLORS["main"],
+            customdata=np.column_stack([edges[:-1], edges[1:]]),
+            hovertemplate="%{customdata[0]:.3f} à %{customdata[1]:.3f} : %{y} lignes<extra></extra>",
+        )
     elif kind == "gain_vs_uplift":
-        ax.plot(points["label"], points["value"], marker="o", color=COLORS["main"])
-        ax.axhline(0, color="#888780", linewidth=1)
-        ax.xaxis.set_major_formatter(PercentFormatter(1.0, decimals=0))
-        ax.set(xlabel="Assumed uplift (relative PD cut)", ylabel="Expected gain")
+        fig = px.line(
+            points,
+            x="label",
+            y="value",
+            markers=True,
+            labels={"label": "Uplift (baisse relative de la PD)", "value": "Gain attendu ($)"},
+        )
+        fig.update_traces(
+            line_color=COLORS["main"],
+            hovertemplate="Uplift %{x:.0%} : gain %{y:,.0f} $<extra></extra>",
+        )
+        fig.add_hline(y=0, line_width=1, line_color="#888780")
+        fig.update_xaxes(tickformat=".0%")
     else:
         ordered = points.iloc[::-1]  # largest at the top
         colors = [COLORS["default"] if v > 0 else COLORS["paid"] for v in ordered["value"]]
         if kind == "segment_comparison":
             colors = [COLORS["main"]] * len(ordered)
-        ax.barh(ordered["label"].astype(str), ordered["value"], color=colors)
-        ax.axvline(0, color="#888780", linewidth=1)
-    ax.set_title(title)
-    fig.tight_layout()
+        fig = px.bar(
+            x=ordered["value"],
+            y=ordered["label"].astype(str).str.replace(" · ", "<br>"),  # narrow column
+            orientation="h",
+            labels={"x": "Valeur", "y": ""},
+        )
+        fig.update_traces(marker_color=colors, hovertemplate="%{y} : %{x}<extra></extra>")
+        fig.add_vline(x=0, line_width=1, line_color="#888780")
+        fig.update_yaxes(type="category")  # ids such as "55" stay labels, not numbers
+    fig.update_layout(title=title, template="none", showlegend=False)
     return fig
+
+
+def save(fig: go.Figure, path: Path) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(fig.to_json(), encoding="utf-8")
+    return path
 
 
 def chart_tool(store: dict[str, dict[str, Any]], directory: Path) -> Tool:
@@ -118,11 +163,9 @@ def chart_tool(store: dict[str, dict[str, Any]], directory: Path) -> Tool:
             )
         result = store[ref]
         points = chart_data(kind, result["tool"], result["data"], column)
-        path = save_and_close(
-            draw(kind, points, title), directory / f"{kind}_{uuid.uuid4().hex[:8]}.png"
-        )
+        path = save(draw(kind, points, title), directory / f"{kind}_{uuid.uuid4().hex[:8]}.json")
         if kind == "pd_distribution":
-            counts, edges = np.histogram(points["value"], bins=BINS)  # what ax.hist draws
+            counts, edges = histogram(points["value"])
             drawn: Any = {
                 "rows": len(points),
                 "bins": [
@@ -143,7 +186,7 @@ def chart_tool(store: dict[str, dict[str, Any]], directory: Path) -> Tool:
             "by default), gain_vs_uplift (simulate_campaign), top_reasons (explain_application, "
             "or global_drivers with an importance column), segment_comparison (one numeric "
             "column of segment_analysis or run_select rows, by group). `column` empty: the "
-            "template's default. Returns the image path and the values drawn."
+            "template's default. Returns the chart file and the values drawn."
         ),
         input_schema={
             "type": "object",

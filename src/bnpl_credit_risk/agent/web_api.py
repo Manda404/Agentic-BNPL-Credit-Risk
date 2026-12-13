@@ -25,6 +25,7 @@ import re
 import secrets
 import threading
 import time
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -305,10 +306,13 @@ def total_cost(steps: list[dict[str, Any]]) -> float | None:
     return None if None in costs else math.fsum(costs)
 
 
-def turn(question: str, answer: Answer) -> dict[str, Any]:
+def turn(question: str, answer: Answer, earlier: Sequence[str] = ()) -> dict[str, Any]:
+    """The reply the app shows. `earlier`: the analyst's previous questions in the
+    conversation, whose figures (an application id) stay plain like the question's; a
+    figure from an earlier answer is still checked against this turn's tools."""
     steps, outputs = answer_steps(answer), tool_outputs(answer)
     assert len(steps) == len(outputs)  # one note per tool output, in the same order
-    markdown, unsupported = annotate(answer.text, outputs, question)
+    markdown, unsupported = annotate(answer.text, outputs, "\n".join([*earlier, question]))
     trace_steps, note_steps = trace(answer)
     notes = [note(i, s, o) for i, (s, o) in enumerate(zip(steps, outputs, strict=True), 1)]
     for item, step_id in zip(notes, note_steps, strict=True):
@@ -439,7 +443,7 @@ def create_web_app(
             client=client,
             history=history,
         )
-        reply = turn(question.question, result)
+        reply = turn(question.question, result, [asked for asked, _ in history])
         try:  # the answer is shown even when it cannot be kept
             kept = conversations.save_turn(
                 engine("writer"), user, question.conversation_id, question.question, reply

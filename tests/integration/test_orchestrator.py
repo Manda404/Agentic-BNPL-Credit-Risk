@@ -350,7 +350,11 @@ def test_each_reply_is_kept_in_its_conversation_and_only_its_owner_sees_it(
             "web_secret_file": str(tmp_path / "secret"),
         }
     )
-    client = PlaybackClient(*sql_playback().replies, *sql_playback().replies)
+    third = [*sql_playback().replies[:-1]]
+    third.append(
+        reply("end_turn", {"type": "text", "text": "200 applications, none is 4321, not 201."})
+    )
+    client = PlaybackClient(*sql_playback().replies, *sql_playback().replies, *third)
     monkeypatch.setattr(
         web_api, "create_db_engine", lambda readonly=False: agent if readonly else loaded
     )
@@ -370,22 +374,33 @@ def test_each_reply_is_kept_in_its_conversation_and_only_its_owner_sees_it(
     assert first["saved"] is True and isinstance(first["conversation_id"], int)
     kept = first["conversation_id"]
     second = http.post(
-        "/api/ask", json={"question": "And now?", "conversation_id": kept}, headers=alice
+        "/api/ask",
+        json={"question": "And now? Is 4321 one?", "conversation_id": kept},
+        headers=alice,
     ).json()
     assert (second["conversation_id"], second["saved"]) == (kept, True)
+    # A figure the analyst gave in an earlier question stays plain; a made-up one is flagged.
+    later = http.post(
+        "/api/ask", json={"question": "So?", "conversation_id": kept}, headers=alice
+    ).json()
+    assert later["unsupported"] == ["201"]
     # The orchestrator read the conversation so far before the follow-up, without links.
     assert first["answer"] == "There are [200](#note-1) applications."
     assert client.requests[4]["messages"] == [
         {"role": "user", "content": "How many applications?"},
         {"role": "assistant", "content": "There are 200 applications."},
-        {"role": "user", "content": "And now?"},
+        {"role": "user", "content": "And now? Is 4321 one?"},
     ]
     assert len(client.requests[0]["messages"]) == 1  # a new conversation: no memory
 
     (listed,) = http.get("/api/conversations", headers=alice).json()
-    assert (listed["id"], listed["title"], listed["turns"]) == (kept, "How many applications?", 2)
+    assert (listed["id"], listed["title"], listed["turns"]) == (kept, "How many applications?", 3)
     opened = http.get(f"/api/conversations/{kept}", headers=alice).json()
-    assert [t["question"] for t in opened["turns"]] == ["How many applications?", "And now?"]
+    assert [t["question"] for t in opened["turns"]] == [
+        "How many applications?",
+        "And now? Is 4321 one?",
+        "So?",
+    ]
     assert opened["turns"][0]["answer"] == first["answer"]  # the reply as the app showed it
 
     # Bob sees nothing of it, and cannot continue it: refused before any model call.

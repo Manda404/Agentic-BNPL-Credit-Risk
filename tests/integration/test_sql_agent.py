@@ -48,6 +48,7 @@ def test_run_select_returns_columns_rows_and_its_sql(agent_engine, sample_df) ->
     assert result.data["rows"][0][0] == (sample_df["location"] == "India").sum()
     assert result.sql == sql
     assert result.data["truncated"] is False
+    assert result.source == "v_portfolio (agent_readonly)"
 
 
 def test_long_results_are_cut_at_the_row_limit(agent_engine) -> None:

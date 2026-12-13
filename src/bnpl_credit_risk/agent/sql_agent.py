@@ -10,6 +10,7 @@ early; it does not protect anything on its own.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from decimal import Decimal
 from typing import Any
 
@@ -29,6 +30,7 @@ MAX_ROWS = 200
 SOURCE = "agent_readonly"
 READ_STATEMENT = re.compile(r"^\s*(select|with)\b", re.IGNORECASE)
 COMMENTS = re.compile(r"--[^\n]*|/\*.*?\*/", re.DOTALL)
+STRINGS = re.compile(r"'(?:[^']|'')*'")
 
 COLUMN_TYPES = """
 SELECT column_name, data_type
@@ -36,6 +38,25 @@ FROM information_schema.columns
 WHERE table_schema = 'bnpl' AND table_name = %s
 ORDER BY ordinal_position
 """
+
+
+def views_read(sql: str, known: Iterable[str]) -> list[str]:
+    """The views a query reads, in the order it names them.
+
+    Only the views of the semantic layer count: a WITH name, an alias or text in quotes
+    is not a view. Gives each SQL note its own source.
+    """
+    code = STRINGS.sub("''", sql)
+    found = {
+        name: m.start() for name in known if (m := re.search(rf"\b{re.escape(name)}\b", code, re.I))
+    }
+    return sorted(found, key=found.__getitem__)
+
+
+def sql_source(sql: str, known: Iterable[str]) -> str:
+    """« v_customer_masked, v_portfolio (agent_readonly) »; the role alone if no view is named."""
+    views = views_read(sql, known)
+    return f"{', '.join(views)} ({SOURCE})" if views else SOURCE
 
 
 def sql_tools(
@@ -84,7 +105,7 @@ def sql_tools(
             raise PermissionError("Only one SELECT (or WITH ... SELECT) statement is allowed")
         columns, rows, truncated = query(statement)
         data = {"columns": columns, "rows": rows, "truncated": truncated}
-        return ToolResult(data=data, source=SOURCE, sql=statement)
+        return ToolResult(data=data, source=sql_source(statement, views), sql=statement)
 
     return [
         Tool(

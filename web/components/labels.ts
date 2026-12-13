@@ -58,6 +58,35 @@ export const TOOLS: Record<string, string> = {
   make_chart: "Graphique",
 };
 
+// The views the agents read, in plain words. A view not listed keeps its technical name.
+export const VIEWS: Record<string, string> = {
+  v_portfolio: "le portefeuille",
+  v_application_features: "les caractéristiques des demandes",
+  v_customer_masked: "les clients (anonymisés)",
+  v_matured_predictions: "les prêts échus",
+};
+
+/** Where a tool looked, from the views named in its source: « le portefeuille et les prêts échus ». */
+export function places(source: string | null): string | null {
+  const views = [...new Set(source?.match(/\bv_[a-z0-9_]+\b/gi)?.map((v) => v.toLowerCase()) ?? [])];
+  if (views.length === 0) return null;
+  const names = views.map((v) => VIEWS[v] ?? v);
+  return names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} et ${names.at(-1)}`;
+}
+
+/** For notes made by the same tool in the same mission (same parent step), their rank:
+ * « recherche 1 sur 2 ». A tool called once gets nothing. */
+export function callRanks(notes: { number: number; tool: string; agent: string; step: string | null }[]) {
+  const mission = (n: (typeof notes)[number]) => `${n.step ? n.step.split(".")[0] : n.agent}|${n.tool}`;
+  const groups = new Map<string, number[]>();
+  for (const n of notes) groups.set(mission(n), [...(groups.get(mission(n)) ?? []), n.number]);
+  const ranks = new Map<number, { rank: number; total: number }>();
+  for (const numbers of groups.values()) {
+    if (numbers.length > 1) numbers.forEach((number, i) => ranks.set(number, { rank: i + 1, total: numbers.length }));
+  }
+  return ranks;
+}
+
 export const EXAMPLES = [
   {
     question: "Donne-moi les informations du client amelia.walker.00102@example.com.",

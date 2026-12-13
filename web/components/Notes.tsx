@@ -3,7 +3,7 @@
 import { motion } from "motion/react";
 import { CircleAlert, FlaskConical, Workflow } from "lucide-react";
 import type { Note, Table } from "@/lib/types";
-import { AGENTS, TOOLS } from "./labels";
+import { AGENTS, TOOLS, callRanks, places } from "./labels";
 import styles from "./workspace.module.css";
 
 const number = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 4 });
@@ -58,6 +58,7 @@ export default function Notes({ notes, onOpenStep }: { notes: Note[]; onOpenStep
   if (notes.length === 0) {
     return <p className={styles.notesEmpty}>Aucun outil n’a été appelé pour cette réponse.</p>;
   }
+  const ranks = callRanks(notes);
   return (
     <ol className={styles.notes}>
       {notes.map((n, i) => (
@@ -82,7 +83,16 @@ export default function Notes({ notes, onOpenStep }: { notes: Note[]; onOpenStep
           </button>
           <div className={styles.noteBody}>
             <div className={styles.noteHead}>
-              <p className={styles.noteAgent}>{AGENTS[n.agent] ?? n.agent}</p>
+              <p className={styles.noteAgent}>
+                {AGENTS[n.agent] ?? n.agent}
+                {ranks.has(n.number) && (
+                  <span className={styles.noteRank}>
+                    , {n.tool === "run_select" ? "recherche" : "appel"}{" "}
+                    <span className="num">{ranks.get(n.number)!.rank}</span> sur{" "}
+                    <span className="num">{ranks.get(n.number)!.total}</span>
+                  </span>
+                )}
+              </p>
               {n.step && (
                 <button
                   type="button"
@@ -101,6 +111,7 @@ export default function Notes({ notes, onOpenStep }: { notes: Note[]; onOpenStep
                 {n.tool}
               </span>
             </p>
+            {places(n.source) && <p className={styles.notePlace}>dans {places(n.source)}</p>}
             {n.source && (
               <p className={styles.noteMeta} translate="no">
                 {n.source}

@@ -8,7 +8,8 @@ How to work:
   you have 4 turns: draw at once.
 - Choose the chart that answers the request: bars to compare groups or applications,
   a histogram for a distribution, a line for a trend or a curve, a scatter for two
-  numeric columns, boxes to compare spreads. Use `make_chart` when a business template
+  numeric columns, boxes to compare spreads (from the values, or from a result with
+  one row per group and the columns min, q1, median, q3, max: leave y empty). Use `make_chart` when a business template
   fits (a PD distribution, the gain against the uplift, the reasons of a score).
 - Keep it readable: at most 30 bars or boxes. With more rows, aggregate (`group_by` with
   `agg`), or sort and keep a `top_n`. Use `color` for a second dimension only when it

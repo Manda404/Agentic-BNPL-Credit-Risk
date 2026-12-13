@@ -52,6 +52,8 @@ MAX_CATEGORIES = 30  # bars, boxes or colours on one chart
 # points): the note's table then counts these rows only; send them apart if needed.
 MAX_ROWS_BACK = 200
 KINDS = ("bar", "histogram", "line", "scatter", "box")
+# A box drawn from statistics already computed (one row per group), not from the values.
+STATS = ("min", "q1", "median", "q3", "max")
 AGGREGATES = ("count", "sum", "mean", "median")
 
 TEMPLATES = ("pd_distribution", "gain_vs_uplift", "top_reasons", "segment_comparison")
@@ -258,6 +260,9 @@ def prepare(
             raise ValueError("a histogram counts the rows of x: leave y empty")
         if not _numeric(frame, x):
             raise ValueError(f"a histogram needs a numeric x; {x} is not: use a bar with count")
+    elif kind == "box" and not y and set(STATS) <= set(frame.columns):
+        if not all(_numeric(frame, c) for c in STATS):
+            raise ValueError(f"the columns {list(STATS)} must be numbers")
     elif not y or not _numeric(frame, y):
         raise ValueError(f"{kind} needs a numeric y; {y or 'none'} is not")
     if top_n and not sort:
@@ -324,6 +329,37 @@ def figure(
         )
         fig.update_traces(width=float(edges[1] - edges[0]))
         return fig, drawn.drop(columns="middle")
+    if kind == "box" and not y:  # statistics already computed: drawn as given
+        horizontal = orientation == "h"
+        drawn = frame[[c for c in dict.fromkeys([x, color, *STATS]) if c]]
+        fig = go.Figure()
+        for name, part in (
+            drawn.groupby(color, dropna=False, sort=False) if color else [("", drawn)]
+        ):
+            fig.add_trace(
+                go.Box(
+                    **{"y" if horizontal else "x": part[x].astype(str)},
+                    lowerfence=part["min"],
+                    q1=part["q1"],
+                    median=part["median"],
+                    q3=part["q3"],
+                    upperfence=part["max"],
+                    name=str(name) if color else "",
+                    orientation=orientation or "v",
+                    showlegend=bool(color),
+                )
+            )
+        fig.update_layout(
+            boxmode="group" if color else "overlay",
+            xaxis_title=names.get(x, x) if not horizontal else "",
+            yaxis_title=names.get(x, x) if horizontal else "",
+            legend_title_text=names.get(color, color),
+        )
+        (fig.update_yaxes if horizontal else fig.update_xaxes)(type="category")
+        (fig.update_xaxes if horizontal else fig.update_yaxes)(
+            type="log" if (log_x if horizontal else log_y) else "-"
+        )
+        return fig, drawn
     if kind == "box":
         keys = [k for k in dict.fromkeys([x, color]) if k]
         drawn = (
@@ -520,7 +556,9 @@ def viz_tools(store: dict[str, dict[str, Any]], directory: Path, charts: list[st
                 "(empty for a histogram, which counts the rows of a numeric x); color: a column "
                 "splitting the series. group_by + agg (count, sum, mean, median) aggregate the "
                 "rows first, by one column (it becomes x). sort (ascending, descending) by y, and "
-                f"top_n (0: all) keeps the first rows. More than {MAX_CATEGORIES} bars or boxes "
+                f"top_n (0: all) keeps the first rows. A box needs the values, or one row per group "
+                f"with the columns {', '.join(STATS)} and y empty. More than {MAX_CATEGORIES} "
+                "bars or boxes "
                 "is refused: aggregate or keep a top_n. nbins: histogram bins (0: 20). "
                 "orientation h puts the categories on the vertical axis. labels: axis and legend "
                 "titles in French (empty: the column name). summary: one or two sentences, in "

@@ -3,6 +3,7 @@ result it is given, and nothing else; parameters, columns and sizes are checked.
 
 from __future__ import annotations
 
+import base64
 import json
 from pathlib import Path
 
@@ -317,3 +318,34 @@ def test_a_truncated_result_is_not_drawn(tmp_path) -> None:
     assert tools(tmp_path, {"r1": cut})["list_results"].run().data["r1"]["truncated"] is True
     with pytest.raises(ValueError, match="aggregated first"):
         plot(tmp_path, {"r1": cut}, kind="histogram", x="pd")
+
+
+def values(array: dict) -> list[float]:
+    """Plotly's JSON keeps numbers as base64 typed arrays (bdata)."""
+    return np.frombuffer(base64.b64decode(array["bdata"]), dtype=array["dtype"]).tolist()
+
+
+def test_boxes_are_drawn_from_quartiles_computed_in_sql(tmp_path) -> None:
+    stats = {
+        "agent": "sql_agent",
+        "tool": "run_select",
+        "data": {
+            "columns": ["segment", "min", "q1", "median", "q3", "max"],
+            "rows": [["A", 0.1, 0.2, 0.3, 0.4, 0.9], ["B", 0.0, 0.1, 0.15, 0.3, 0.6]],
+            "truncated": False,
+        },
+    }
+    data = plot(tmp_path, {"r1": stats}, kind="box", x="segment")
+    assert drawn(data)[0] == {
+        "segment": "A",
+        "min": 0.1,
+        "q1": 0.2,
+        "median": 0.3,
+        "q3": 0.4,
+        "max": 0.9,
+    }
+    box = json.loads(Path(data["path"]).read_text())["data"][0]
+    assert box["type"] == "box"
+    assert values(box["median"]) == [0.3, 0.15] and values(box["upperfence"]) == [0.9, 0.6]
+    with pytest.raises(ValueError, match="needs a numeric y"):  # without the five columns
+        plot(tmp_path, kind="box", x="country")

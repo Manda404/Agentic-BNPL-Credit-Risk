@@ -1,21 +1,30 @@
-/* Sign-in page (web/DESIGN.md): the form on the left, a demo on a 32 px grid on the right. */
+/* Sign-in page (web/DESIGN.md), « v3 »: one centred column on a fine grid. Header, hero with
+   the sign-in form on one line, the agents illustration, then the guardrails. */
 .page {
   min-height: 100dvh;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  background: var(--bg);
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+.shell {
+  width: min(100%, 1120px); margin: 0 auto;
+  padding: var(--s-6) var(--s-6) var(--s-9);
 }
 
-/* ---------- Left ---------- */
-.left {
-  display: flex; flex-direction: column; gap: var(--s-8);
-  padding: var(--s-7) clamp(var(--s-6), 6vw, 96px);
-}
-.top { display: flex; align-items: center; justify-content: space-between; }
+/* ---------- Header ---------- */
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-4) var(--s-5); }
+.brand > svg { flex: none; }
 .brand { display: inline-flex; align-items: center; gap: var(--s-4); min-width: 0; }
 .brandText { display: grid; gap: 2px; min-width: 0; }
 .brandName { font-family: var(--font-display); font-size: 26px; line-height: 30px; font-weight: 600; letter-spacing: -0.01em; }
 .brandLine { font-size: var(--t-sm); line-height: var(--l-sm); color: var(--text-2); }
+.topActions { display: inline-flex; align-items: center; gap: var(--s-5); flex: none; margin-left: auto; }
+.switch {
+  padding: 0; border: 0; background: none; color: var(--link); font-size: var(--t-md); font-weight: 600;
+  text-decoration: underline; text-underline-offset: 3px; white-space: nowrap;
+}
 .themeButton {
   display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0;
   border: 1px solid var(--line-deco); border-radius: var(--r-field); background: transparent; color: var(--text-2);
@@ -23,21 +32,35 @@
 }
 .themeButton:hover { color: var(--text); border-color: var(--line-field); }
 
-.hero { flex: 1; display: grid; align-content: center; gap: var(--s-5); max-width: 480px; }
-.kicker { display: inline-flex; align-items: center; gap: var(--s-3); font-family: var(--font-num); font-size: var(--t-sm); line-height: var(--l-sm); color: var(--accent); }
-.title {
-  font-family: var(--font-display); font-weight: 600;
-  font-size: 60px; line-height: 64px; letter-spacing: -0.01em;
+/* ---------- Hero ---------- */
+.hero { display: grid; justify-items: center; gap: var(--s-5); margin-top: var(--s-9); text-align: center; }
+.kicker {
+  display: inline-flex; align-items: center; gap: var(--s-3);
+  padding: 5px 14px; border: 1px solid #2f5a4c; border-radius: 999px; background: #0f1d18;
+  font-family: var(--font-num); font-size: var(--t-sm); line-height: var(--l-sm); color: var(--accent);
 }
-.sub { max-width: 44ch; font-size: var(--t-lg); line-height: var(--l-lg); color: var(--text-2); }
+/* The pill's two colours are dark-theme values; the light theme takes its accent tokens. */
+:global(:root[data-theme="light"]) .kicker { border-color: var(--accent-line); background: var(--note-on); }
+.live { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pulse 1.6s ease-out infinite; }
+.title {
+  max-width: 920px;
+  font-family: var(--font-display); font-weight: 600;
+  font-size: 76px; line-height: 80px; letter-spacing: -0.015em; text-wrap: balance;
+}
+.sub { max-width: 620px; font-size: var(--t-lg); line-height: var(--l-lg); color: var(--text-2); text-wrap: pretty; }
 
-/* Form */
-.form { display: grid; gap: var(--s-5); margin-top: var(--s-5); }
-.intro { color: var(--text-2); font-size: var(--t-sm); line-height: var(--l-sm); }
-.field { display: grid; gap: var(--s-3); }
+/* ---------- Form, on one line ---------- */
+.form {
+  display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s-4);
+  width: min(100%, 760px); margin-top: var(--s-4); padding: var(--s-5);
+  border: 1px solid var(--line-card); border-radius: var(--r-panel); background: var(--surface);
+  text-align: left;
+}
+.intro { flex-basis: 100%; order: -1; color: var(--text-2); font-size: var(--t-sm); line-height: var(--l-sm); }
+.field { flex: 1 1 180px; display: grid; gap: var(--s-3); min-width: 0; }
 .field label { font-size: var(--t-sm); line-height: var(--l-sm); font-weight: 600; color: var(--text-soft); }
 .field input {
-  height: 48px; padding: 0 var(--s-5); font-size: 16px;
+  width: 100%; height: 48px; padding: 0 var(--s-5); font-size: 16px;
   border: 1px solid var(--line-field); border-radius: var(--r-field); background: var(--bg-2);
   transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
 }
@@ -45,75 +68,81 @@
 .field input:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .field input[aria-invalid] { border-color: var(--risk); }
 .rule { font-size: var(--t-sm); line-height: var(--l-sm); color: var(--text-2); }
+/* The message spans the card's full width, under the line. */
 .error {
+  flex-basis: 100%; order: 5;
   padding: var(--s-3) var(--s-4); border-radius: var(--r-field);
   border: 1px solid var(--risk); background: var(--risk-wash); color: var(--risk);
   font-size: var(--t-sm); line-height: var(--l-sm); font-weight: 600; outline: none;
 }
 .error[hidden] { display: none; }
 .submit {
-  display: inline-flex; align-items: center; justify-content: center; gap: var(--s-3);
-  height: 52px; padding: 0 var(--s-6); border: 0; border-radius: var(--r-field);
-  background: var(--accent); color: var(--on-accent); font-size: var(--t-md); font-weight: 600;
+  flex: none; display: inline-flex; align-items: center; justify-content: center; gap: var(--s-3);
+  /* Level with the inputs: under a label line (20 px) and its gap (8 px). */
+  height: 48px; margin-top: 28px; padding: 0 var(--s-6); border: 0; border-radius: var(--r-field);
+  background: var(--accent); color: var(--on-accent); font-size: var(--t-md); font-weight: 600; white-space: nowrap;
   transition: filter var(--fast) var(--ease);
 }
+/* Creating an account: three fields fill the line, the button goes under them, on the right. */
+.form:has(:global(#confirm)) .submit { margin-top: 0; margin-left: auto; }
 .submit:hover:not(:disabled) { filter: brightness(1.08); }
 .submit:disabled { opacity: 0.75; }
 .spinner {
   width: 15px; height: 15px; border-radius: 50%;
   border: 2px solid currentColor; border-top-color: transparent; animation: spin 0.8s linear infinite;
 }
-.switchLine { font-size: var(--t-sm); line-height: var(--l-sm); }
-.switch {
-  padding: 0; border: 0; background: none; color: var(--link); font-weight: 600;
-  text-decoration: underline; text-underline-offset: 3px;
-}
 
-/* ---------- Right: the demo ---------- */
-.right {
-  display: grid; place-items: center; padding: var(--s-8) var(--s-7);
-  background-color: var(--bg-2);
-  background-image:
-    linear-gradient(var(--grid-line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
-  background-size: 32px 32px;
-  border-left: 1px solid var(--line);
+/* ---------- Illustration panel ---------- */
+.panel {
+  margin-top: var(--s-9); padding: var(--s-6);
+  border: 1px solid var(--line); border-radius: 20px; background: var(--bg-2);
 }
-.cards { display: grid; gap: var(--s-5); width: min(100%, 580px); }
-.demoLabel { font-size: var(--t-xs); line-height: var(--l-xs); color: var(--text-3); text-align: right; }
-.card {
-  margin: 0; display: grid; gap: var(--s-4); padding: var(--s-6);
-  border: 1px solid var(--line-card); border-radius: var(--r-panel); background: var(--surface);
+.demo { margin: 0; display: grid; gap: var(--s-5); }
+.demoTop { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); flex-wrap: wrap; }
+.question {
+  display: inline-flex; align-items: baseline; gap: var(--s-3); flex-wrap: wrap;
+  padding: 6px 16px; border: 1px solid var(--line-card); border-radius: 999px; background: var(--surface);
+  font-family: var(--font-display); font-size: var(--t-md); line-height: var(--l-md); font-weight: 600;
 }
-.live { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pulse 1.6s ease-out infinite; }
-
-@media (max-width: 1023px) {
-  .page { grid-template-columns: minmax(0, 1fr); }
-  .right { border-left: 0; border-top: 1px solid var(--line); padding: var(--s-7) var(--s-5); }
-  .left { gap: var(--s-7); padding: var(--s-5); }
-  .hero { max-width: 560px; }
-}
-@media (max-width: 767px) {
-  .title { font-size: 44px; line-height: 48px; }
-  .card { padding: var(--s-5); }
-}
-
-/* Guardrails under the form: a 2 × 2 grid, each with an emerald check. */
-.guards {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3) var(--s-5);
-  margin: var(--s-3) 0 0; padding: 0; list-style: none;
-  font-size: var(--t-sm); line-height: var(--l-sm); color: var(--text-2);
-}
-.guards li { display: flex; align-items: flex-start; gap: var(--s-3); }
-.guards svg { flex: none; margin-top: 3px; color: var(--accent); }
-
-/* Agents demo */
-.question { display: grid; gap: var(--s-2); font-family: var(--font-display); font-size: var(--t-lg); line-height: var(--l-lg); font-weight: 600; }
 .asker { font-family: var(--font-text); font-size: var(--t-xs); line-height: var(--l-xs); font-weight: 600; color: var(--text-3); }
+.demoLabel { font-size: var(--t-xs); line-height: var(--l-xs); color: var(--text-3); }
+.demoBody { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--s-6); align-items: start; }
 .graphScroll { overflow-x: auto; }
 .graphScroll > svg { min-width: 440px; }
+/* The timeline as a column of steps; its height is kept so the panel does not jump while the
+   replay adds steps. */
+.timelineBox { display: grid; gap: var(--s-4); align-content: start; }
+.timelineBox > div { min-height: 236px; align-content: start; align-items: flex-start; }
+.timelineBox ol { flex-direction: column; align-items: flex-start; gap: var(--s-4); }
+.timelineBox li:not(:last-child)::after { display: none; }
 .sequence { font-size: var(--t-xs); line-height: var(--l-xs); color: var(--text-3); }
-@media (max-width: 767px) { .guards { grid-template-columns: minmax(0, 1fr); } }
-/* The timeline grows to three rows during the replay: keep its room so the card does not jump. */
-.timelineBox { display: grid; }
-.timelineBox > div { min-height: 102px; align-content: start; }
+
+/* ---------- Guardrails ---------- */
+.guards {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-6);
+  margin: var(--s-8) 0 0; padding: 0; list-style: none;
+}
+.guards li { display: flex; align-items: flex-start; gap: var(--s-3); }
+.guards svg { flex: none; margin-top: 4px; color: var(--accent); }
+.guardTitle { display: block; font-size: var(--t-md); line-height: var(--l-md); font-weight: 600; color: var(--text); }
+.guardText { display: block; margin-top: var(--s-2); font-size: var(--t-sm); line-height: var(--l-sm); color: var(--text-2); }
+
+@media (max-width: 1023px) {
+  .title { font-size: 60px; line-height: 64px; }
+  .demoBody { grid-template-columns: minmax(0, 1fr); }
+  .timelineBox > div { min-height: 0; }
+  .guards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 767px) {
+  .shell { padding: var(--s-5) var(--s-5) var(--s-8); }
+  .hero { margin-top: var(--s-8); }
+  .title { font-size: 44px; line-height: 48px; }
+  .panel { padding: var(--s-5); }
+  .question { border-radius: var(--r-card); }
+}
+@media (max-width: 639px) {
+  .form { flex-direction: column; align-items: stretch; }
+  .field { flex: none; }
+  .submit, .form:has(:global(#confirm)) .submit { margin: 0; }
+  .guards { grid-template-columns: minmax(0, 1fr); }
+}

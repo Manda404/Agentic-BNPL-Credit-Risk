@@ -2,15 +2,18 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useLoginMode } from "./LoginMode";
 import styles from "./login.module.css";
 
 type FieldError = { field: "name" | "password" | "confirm" | null; message: string };
 
 export default function LoginForm() {
   const router = useRouter();
-  const [error, setError] = useState<FieldError | null>(null);
+  const { creating } = useLoginMode();
+  // An error belongs to the mode it was raised in: switching mode clears it.
+  const [raised, setError] = useState<(FieldError & { creating: boolean }) | null>(null);
+  const error = raised?.creating === creating ? raised : null;
   const [pending, setPending] = useState(false);
-  const [creating, setCreating] = useState(false);
   const form = useRef<HTMLFormElement>(null);
 
   // Focus the name only with a mouse or trackpad: on phones it would pop the keyboard.
@@ -19,7 +22,7 @@ export default function LoginForm() {
   }, []);
 
   function fail(field: FieldError["field"], message: string) {
-    setError({ field, message });
+    setError({ field, message, creating });
     requestAnimationFrame(() =>
       form.current?.querySelector<HTMLElement>(field ? `#${field}` : "#form-error")?.focus(),
     );
@@ -127,19 +130,6 @@ export default function LoginForm() {
         {pending ? "Un instant…" : creating ? "Créer le compte et entrer" : "Se connecter"}
         {!pending && <span aria-hidden>→</span>}
       </button>
-
-      <p className={styles.switchLine}>
-        <button
-          type="button"
-          className={styles.switch}
-          onClick={() => {
-            setCreating(!creating);
-            setError(null);
-          }}
-        >
-          {creating ? "Se connecter" : "Créer un compte"}
-        </button>
-      </p>
     </form>
   );
 }

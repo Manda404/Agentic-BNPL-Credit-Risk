@@ -49,24 +49,29 @@ export default function DemoAgents() {
   const done = t >= END;
 
   return (
-    <figure className={styles.card}>
-      <figcaption className={styles.question}>
-        <span className={styles.asker}>Question</span>
-        Analyse les clients indiens à risque élevé : faut-il les relancer ?
-      </figcaption>
+    <figure className={styles.demo}>
+      <div className={styles.demoTop}>
+        <figcaption className={styles.question}>
+          <span className={styles.asker}>Question</span>
+          Analyse les clients indiens à risque élevé : faut-il les relancer ?
+        </figcaption>
+        <p className={styles.demoLabel}>Illustration, données de démonstration</p>
+      </div>
       <p className="visually-hidden">
         L’orchestrateur confie la question à l’agent SQL, puis à l’agent explicabilité, puis à
         l’agent décision, et appelle l’outil Graphiques avant de rédiger la réponse.
       </p>
-      <div className={styles.graphScroll}>
-        <FlowGraph steps={steps} active={running?.agent ?? null} layout="top" />
+      <div className={styles.demoBody}>
+        <div className={styles.graphScroll}>
+          <FlowGraph steps={steps} active={running?.agent ?? null} layout="top" />
+        </div>
+        <div className={styles.timelineBox}>
+          <RunTimeline steps={steps} done={done} elapsedMs={Math.min(t, END)} />
+          <p className={styles.sequence}>
+            Les délégations du tour 1 sont demandées ensemble, exécutées l’une après l’autre.
+          </p>
+        </div>
       </div>
-      <div className={styles.timelineBox}>
-        <RunTimeline steps={steps} done={done} elapsedMs={Math.min(t, END)} />
-      </div>
-      <p className={styles.sequence}>
-        Les délégations du tour 1 sont demandées ensemble, exécutées l’une après l’autre.
-      </p>
     </figure>
   );
 }

@@ -115,55 +115,61 @@ Composant SVG `Logo`, 28 × 28 par défaut :
 Les couleurs passent par des variables CSS, et le logo suit le thème. Il est décoratif
 (`aria-hidden`), à côté du nom écrit.
 
-## Page de connexion
+## Page de connexion (« v3 », une seule colonne)
 
 La page dit d'abord que c'est une **plateforme agentique** : des agents travaillent, l'analyste
-décide.
+décide. Une colonne centrée de 1 120 px au plus, sur la trame fine de 32 px (toute la page).
 
 ```
-≥ 1024 px                                          < 1024 px : empilé
-┌──────────────────────────┬────────────────────────────────────┐
-│ [C] BNPL Risk Platform [☀]│ ░ trame 32 px ░░░░░░░░░░░░░░░░░░░░ │
-│                           │ ┌ Question ──────────────────────┐ │
-│ ● 4 agents · risque de    │ │ Analyse les clients indiens à  │ │
-│   crédit BNPL (mono)      │ │ risque élevé : faut-il les     │ │
-│ Vos agents analysent.     │ │ relancer ? (serif)             │ │
-│ Vous décidez. (serif 60)  │ │        [Orchestrateur]         │ │
-│ sous-texte 17             │ │   ╱      │       │      ╲      │ │
-│ [Nom d'analyste    48]    │ │ [SQL✓][Explic.✓][Décision…][┆Graph┆]│
-│ [Mot de passe      48]    │ │ └──── tour 1 ────┘             │ │
-│ [Se connecter →    52]    │ │ ✓ Lecture ─ ✓ Agent SQL ─ ● …  │ │
-│ Créer un compte           │ │ exécutées l'une après l'autre  │ │
-│ ✓ Aucun chiffre sans outil│ └────────────────────────────────┘ │
-│ ✓ Base en lecture seule   │          Illustration, données de   │
-│ ✓ L'agent recommande, …   │          démonstration              │
-│ ✓ Chaque étape journalisée│                                     │
-└──────────────────────────┴────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────┐
+│ [C] BNPL Risk Platform                         Créer un compte   [☀] │
+│     Plateforme agentique de gestion du risque crédit                 │
+│                 ( ● 4 agents · risque de crédit BNPL )               │
+│               Vos agents analysent. Vous décidez.  (serif 76)        │
+│                 sous-titre centré, 620 px au plus                    │
+│      ┌ Nom d'analyste ─┬ Mot de passe ─┬ [Se connecter →] ┐  760 px  │
+│ ┌ (Question  Analyse les clients indiens…)  Illustration, données… ┐ │
+│ │  graphe des agents (60 %)        │  chronologie (40 %)            │ │
+│ │                                  │  l'une après l'autre           │ │
+│ └──────────────────────────────────────────────────────────────────┘ │
+│  ✓ Aucun chiffre…   ✓ Base en lecture…  ✓ L'agent recommande…  ✓ Chaque… │
+└──────────────────────────────────────────────────────────────────────┘
 ```
 
-- En tête de la colonne gauche : le logo (40 px), le nom **BNPL Risk Platform** en serif
-  26 / 30 (`lang="en"`), et dessous « Plateforme agentique de gestion du risque crédit »
-  en `--text-2`. L'onglet du navigateur porte le même nom.
-- Colonne gauche (`--bg`) : accroche mono `--accent` avec un point qui pulse ; titre serif
-  60 / 64 (44 sur téléphone) ; sous-titre ; formulaire ; puis la grille 2 × 2 des garde-fous,
-  chacun avec une coche `--accent` (une colonne sur téléphone).
-- Panneau droit (`--bg-2` + trame), une carte `--surface` de 580 px au plus :
-  - la question d'exemple, en serif ;
-  - le **graphe des agents**, c'est le composant `FlowGraph` du déroulé, en disposition `top` :
-    l'orchestrateur en haut, Agent SQL, Explicabilité, Décision et Graphiques en ligne
-    dessous. Graphiques (`make_chart`) est toujours en pointillés : c'est un outil ;
-  - la **mini-chronologie** : le composant `RunTimeline`, sans le bouton « Voir le déroulé » ;
-  - la mention « Les délégations du tour 1 sont demandées ensemble, exécutées l'une après
-    l'autre ».
-- Une trace de démonstration statique (`app/login/DemoAgents.tsx`, même forme que
-  `/api/ask`) se rejoue en boucle : 14 s de déroulé, 3,5 s d'arrêt sur l'état final, puis
-  recommence. SQL ✓ → Explicabilité ✓ → Décision en cours → Graphiques → Rédaction.
-- **Mouvement réduit** : le graphe et la frise restent sur l'état final.
-- La carte est étiquetée « Illustration, données de démonstration » : la page est publique,
-  aucune donnée réelle n'y est servie. Pour les lecteurs d'écran, une phrase décrit le
-  déroulé ; le graphe est `aria-hidden`.
-- La page garde les erreurs par champ, le focus sur le premier champ en erreur, l'indicateur
-  d'envoi et le formulaire d'inscription derrière « Créer un compte ».
+- **En-tête** : le logo (40 px), le nom **BNPL Risk Platform** en serif 26 / 30 (`lang="en"`)
+  et dessous « Plateforme agentique de gestion du risque crédit » ; à droite, « Créer un
+  compte » (« Se connecter » en mode création) et le bouton de thème. Le lien est relié au
+  formulaire par un contexte (`LoginMode.tsx`) et met le focus dans le premier champ.
+- **Héros centré** : l'accroche mono `--accent` avec un point qui pulse, dans une pastille
+  (bordure #2F5A4C, fond #0F1D18 en sombre ; `--accent-line` et `--note-on` en clair) ; le
+  titre serif 76 / 80 (60 sous 1 024 px, 44 sous 768 px), retour à la ligne équilibré ; le
+  sous-titre, 620 px au plus.
+- **Formulaire sur une ligne**, juste sous le sous-titre et visible sans défiler : carte
+  `--surface` de 760 px avec Nom, Mot de passe et le bouton. Les libellés restent visibles au
+  dessus des champs. Le message d'erreur prend toute la largeur sous la ligne. En mode
+  création, les trois champs remplissent la ligne et le bouton passe dessous, à droite. Sous
+  640 px, tout s'empile.
+- **Panneau d'illustration** (`--bg-2`, bordure `--line`, rayon 20) : la question d'exemple
+  dans une pastille et « Illustration, données de démonstration » à droite ; dessous, le
+  graphe des agents (`FlowGraph`, disposition `top`) à 60 % et la chronologie (`RunTimeline`,
+  en colonne, sans bouton) à 40 % avec la mention « …exécutées l'une après l'autre ». Sous
+  1 024 px, la chronologie passe sous le graphe. La hauteur de la chronologie est réservée
+  pour que le panneau ne saute pas pendant le rejeu.
+- La trace de démonstration statique (`app/login/DemoAgents.tsx`, même forme que
+  `/api/ask`) se rejoue en boucle : 14 s, 3,5 s d'arrêt, puis recommence.
+  **Mouvement réduit** : graphe et frise sur l'état final, immobiles.
+- **Garde-fous** : 4 colonnes (2 en tablette, 1 sur téléphone), chacun avec une coche
+  `--accent`, un titre et une phrase :
+  - Aucun chiffre sans outil : « Chaque nombre de la réponse vient d'une requête ou du
+    modèle, et sa source s'ouvre en un clic. »
+  - Base en lecture seule : « Les agents lisent les données, sans jamais pouvoir les
+    modifier. »
+  - L'agent recommande, vous validez : « Les agents proposent une décision chiffrée ; rien
+    ne part sans votre accord. »
+  - Chaque étape journalisée : « Chaque question et chaque outil appelé sont enregistrés à
+    votre nom. »
+- La page est publique : aucune donnée réelle n'y est servie. Elle garde les erreurs par
+  champ, le focus sur le premier champ en erreur et l'indicateur d'envoi.
 
 ## Espace de travail
 

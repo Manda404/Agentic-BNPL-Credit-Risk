@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from bnpl_credit_risk.agent.web_api import annotate, make_token, read_token, summary
+from bnpl_credit_risk.agent.web_api import annotate, make_token, note, read_token, summary
 
 SECRET = b"s" * 32
 
@@ -71,3 +71,26 @@ def test_a_step_summary_is_one_short_line() -> None:
     assert summary({"sql": "SELECT 1\n  FROM t"}) == "sql: SELECT 1 FROM t"
     long = summary("x" * 1000)
     assert len(long) == 300 and long.endswith("…")
+
+
+def test_a_note_carries_what_the_app_draws_and_nothing_else() -> None:
+    import json
+
+    from bnpl_credit_risk.agent.steps import Step
+
+    data = {
+        "pd": 0.587,
+        "threshold": 0.276,
+        "model_decision": "reject",
+        "base_value": -1.2,
+        "other_contribution": 0.05,
+        "shap_contributions": [{"rank": 1, "feature": "age", "contribution": 0.4}],
+        "counterfactual": {"status": "found"},
+    }
+    output = json.dumps({"data": data, "source": "s"})
+    step = Step("explain_agent", "explain_application", {"application_id": 106}, source="s")
+
+    drawn = note(1, step, output)["data"]
+
+    assert set(drawn) == set(data) - {"counterfactual"}
+    assert note(1, Step("sql_agent", "run_select", {}, error="boom"), "boom")["data"] is None

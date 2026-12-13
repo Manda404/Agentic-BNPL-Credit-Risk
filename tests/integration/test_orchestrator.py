@@ -157,6 +157,7 @@ def test_the_web_backend_signs_in_answers_with_notes_and_logs_the_user(
     assert (note["agent"], note["tool"], note["sql"]) == ("sql_agent", "run_select", COUNT)
     assert note["table"] == {"columns": ["n"], "rows": [[200]], "total_rows": 1}
     assert note["arguments"] == {"sql": COUNT}
+    assert note["data"] is None  # a query result: nothing for the decision card
 
     # How it was made: the orchestrator's turns, the delegation, the SQL agent's own.
     steps = {step["id"]: step for step in turn["trace"]}

@@ -94,16 +94,18 @@ def local_explanation(
     contributions = local_contributions(model, features.loc[[application_id]])
     occlusion = occlusion_effects(model, row, features)
     shap_top = contributions.iloc[0]["feature"]
+    top = contributions["rank"] <= TOP_FEATURES
     return {
         "application_id": application_id,
         "pd": float(row["pd"]),
         "threshold": threshold,
         "model_decision": "reject" if row["pd"] >= threshold else "approve",
         "shap_contributions": _records(
-            contributions[contributions["rank"] <= TOP_FEATURES][
-                ["rank", "feature", "feature_value", "contribution"]
-            ]
+            contributions[top][["rank", "feature", "feature_value", "contribution"]]
         ),
+        # base_value + the contributions + other_contribution = the model's log-odds.
+        "base_value": float(contributions["base_value"].iloc[0]),
+        "other_contribution": float(contributions.loc[~top, "contribution"].sum()),
         "reasons": reason_sentences(contributions),
         "occlusion_pd_change": _records(
             occlusion.head(TOP_FEATURES).rename_axis("feature").reset_index()

@@ -40,6 +40,19 @@ CHART_NAME = re.compile(r"^[\w.-]+\.png$")
 # Dates and model versions (2026-12-08_222133) are identifiers: no note call inside them.
 IDENTIFIER = re.compile(r"\d{4}-\d{2}-\d{2}(?:[_T][\d:]+)?")
 MAX_TABLE_ROWS = 200  # shown under a note; the agent itself reads at most this many
+# What the app draws from a tool's result (decision card, SHAP waterfall, chart values).
+DATA_KEYS = (
+    "application_id",
+    "pd",
+    "threshold",
+    "model_decision",
+    "recommended_action",
+    "risk_band",
+    "base_value",
+    "other_contribution",
+    "shap_contributions",
+)
+MAX_CHART_VALUES = 20_000  # characters of JSON; a bigger chart keeps only its image
 SUMMARY_CHARS = 300  # a step's input and output in the trace: customer data, kept short
 
 
@@ -114,10 +127,17 @@ def note(number: int, step: Step, output: str) -> dict[str, Any]:
             "total_rows": len(step.table),
         }
     remarks: list[str] = []
+    drawn: dict[str, Any] = {}
     if not step.error:
         data = json.loads(output).get("data")
-        if isinstance(data, dict) and isinstance(data.get("notes"), list):
-            remarks = [str(r) for r in data["notes"]]
+        if isinstance(data, dict):
+            if isinstance(data.get("notes"), list):
+                remarks = [str(r) for r in data["notes"]]
+            drawn = {key: data[key] for key in DATA_KEYS if key in data}
+            if step.tool == "make_chart":
+                chart = {"kind": data["kind"], "values": data["values"]}
+                if len(json.dumps(chart, default=str)) <= MAX_CHART_VALUES:
+                    drawn["chart"] = chart
     return {
         "number": number,
         "agent": step.agent,
@@ -131,6 +151,7 @@ def note(number: int, step: Step, output: str) -> dict[str, Any]:
         "error": step.error,
         "remarks": remarks,
         "simulated": "SIMULATED" in output,
+        "data": drawn or None,
     }
 
 

@@ -3,6 +3,7 @@ the tools are checked against the published model and the database."""
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterator
 
 import pandas as pd
@@ -70,6 +71,15 @@ def test_explanation_gives_the_models_shap_reasons(
     assert result.data["pd"] == pytest.approx(scored["pd"].iloc[0])
     assert result.model_version == "v1"
     assert result.data["counterfactual"]["levers_tried"] <= list(ACTIONABLE_LEVERS)
+    # The waterfall the app draws: base, the top contributions, the rest = the model's log-odds.
+    log_odds = (
+        result.data["base_value"]
+        + sum(c["contribution"] for c in result.data["shap_contributions"])
+        + result.data["other_contribution"]
+    )
+    assert 1 / (1 + math.exp(-log_odds)) == pytest.approx(
+        fitted_model.predict_default_probability(row)[0], abs=1e-6
+    )
 
 
 def test_an_application_the_model_did_not_score_is_refused(

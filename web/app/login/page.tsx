@@ -36,8 +36,8 @@ export default function LoginPage() {
           </p>
           <h1 className={styles.title}>Vos agents analysent. Vous décidez.</h1>
           <p className={styles.sub}>
-            Posez une question en français. Un orchestrateur la confie aux agents spécialisés, et
-            chaque chiffre de la réponse renvoie à l’outil qui l’a calculé.
+            Confiez l’analyse à vos agents : ils interrogent les données, évaluent chaque demande et
+            justifient leurs résultats. La décision reste la vôtre, avec les preuves sous les yeux.
           </p>
           <LoginForm />
           <ul className={styles.guards} aria-label="Garde-fous">

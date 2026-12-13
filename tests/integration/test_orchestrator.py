@@ -4,6 +4,7 @@ API is replaced by a client that plays back answers."""
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import Iterator
 
 import pandas as pd
@@ -117,8 +118,9 @@ def test_a_chart_draws_a_specialists_result_by_reference(
 
 
 def test_the_web_backend_signs_in_answers_with_notes_and_logs_the_user(
-    loaded, agent, test_settings, config, tmp_path, monkeypatch
+    loaded, agent, test_settings, config, tmp_path, monkeypatch, caplog
 ) -> None:
+    caplog.set_level(logging.DEBUG)
     settings = test_settings.model_copy(
         update={
             "app_users_file": str(tmp_path / "users"),
@@ -155,6 +157,26 @@ def test_the_web_backend_signs_in_answers_with_notes_and_logs_the_user(
     assert (note["agent"], note["tool"], note["sql"]) == ("sql_agent", "run_select", COUNT)
     assert note["table"] == {"columns": ["n"], "rows": [[200]], "total_rows": 1}
     assert note["arguments"] == {"sql": COUNT}
+
+    # How it was made: the orchestrator's turns, the delegation, the SQL agent's own.
+    steps = {step["id"]: step for step in turn["trace"]}
+    assert [(s["id"], s["agent"], s["tool"]) for s in turn["trace"]] == [
+        ("s1", "orchestrator", None),
+        ("s2", "sql_agent", "ask_sql_agent"),
+        ("s2.1", "sql_agent", None),
+        ("s2.2", "sql_agent", "run_select"),
+        ("s2.3", "sql_agent", None),
+        ("s3", "orchestrator", None),
+    ]
+    assert note["step"] == "s2.2" and steps["s2.2"]["parent"] == "s2"
+    delegation = steps["s2"]
+    assert delegation["input"] == "How many applications?"
+    assert delegation["output"] == "200 applications."
+    assert delegation["cost_usd"] == pytest.approx(0.012)
+    assert COUNT in steps["s2.2"]["input"] and steps["s2.2"]["status"] == "ok"
+    assert all(0 <= s["started_ms"] <= s["ended_ms"] for s in turn["trace"])
+    assert all(s["started_ms"] >= steps["s2"]["started_ms"] for s in turn["trace"][2:5])
+    assert "200 applications." not in caplog.text  # step summaries are never logged
     assert http.get("/api/charts/..%2Fsecret", headers=headers).status_code == 404
     with loaded.connect() as connection:
         names = connection.execute(text(f"SELECT DISTINCT user_name FROM {SCHEMA}.audit_log")).all()

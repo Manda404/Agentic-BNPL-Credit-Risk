@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from bnpl_credit_risk.agent.web_api import annotate, make_token, read_token
+from bnpl_credit_risk.agent.web_api import annotate, make_token, read_token, summary
 
 SECRET = b"s" * 32
 
@@ -65,3 +65,9 @@ def test_an_analyst_opens_an_account_from_the_sign_in_page(tmp_path) -> None:
     assert http.post("/api/users", json={"name": "Ana", "password": "short"}).status_code == 400
     agent = http.post("/api/users", json={"name": "sql_agent", "password": "x" * 12})
     assert agent.status_code == 400 and "agent" in agent.json()["detail"]
+
+
+def test_a_step_summary_is_one_short_line() -> None:
+    assert summary({"sql": "SELECT 1\n  FROM t"}) == "sql: SELECT 1 FROM t"
+    long = summary("x" * 1000)
+    assert len(long) == 300 and long.endswith("…")

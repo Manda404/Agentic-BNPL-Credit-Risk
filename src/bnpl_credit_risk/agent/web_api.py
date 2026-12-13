@@ -40,6 +40,7 @@ CHART_NAME = re.compile(r"^[\w.-]+\.png$")
 # Dates and model versions (2026-12-08_222133) are identifiers: no note call inside them.
 IDENTIFIER = re.compile(r"\d{4}-\d{2}-\d{2}(?:[_T][\d:]+)?")
 MAX_TABLE_ROWS = 200  # shown under a note; the agent itself reads at most this many
+SUMMARY_CHARS = 300  # a step's input and output in the trace: customer data, kept short
 
 
 class Credentials(BaseModel):
@@ -133,17 +134,116 @@ def note(number: int, step: Step, output: str) -> dict[str, Any]:
     }
 
 
+def summary(value: Any) -> str:
+    """A step's input or output for the trace, truncated. Never logged: it may hold
+    customer data."""
+
+    def plain(item: Any) -> str:
+        return item if isinstance(item, str) else json.dumps(item, default=str, ensure_ascii=False)
+
+    text = (
+        ", ".join(f"{key}: {plain(item)}" for key, item in value.items())
+        if isinstance(value, dict)
+        else plain(value)
+    )
+    text = " ".join(text.split())
+    return text if len(text) <= SUMMARY_CHARS else text[: SUMMARY_CHARS - 1] + "…"
+
+
+def trace(answer: Answer) -> tuple[list[dict[str, Any]], list[str]]:
+    """How the answer was made, step by step, and the step behind each note (in the
+    order of `answer_steps`). Times in ms since the question arrived."""
+    origin = answer.started_ms
+    steps: list[dict[str, Any]] = []
+    note_steps: list[str] = []
+
+    def add(parent: str | None, agent: str, call: dict[str, Any], **fields: Any) -> str:
+        siblings = [s for s in steps if s["parent"] == parent]
+        step_id = f"{parent}.{len(siblings) + 1}" if parent else f"s{len(siblings) + 1}"
+        steps.append(
+            {
+                "id": step_id,
+                "parent": parent,
+                "agent": agent,
+                "tool": None,
+                "turn": call["turn"],
+                "started_ms": round(call["started_ms"] - origin),
+                "ended_ms": round(call["ended_ms"] - origin),
+                "status": "error" if call.get("is_error") else "ok",
+                "cost_usd": None,
+                "input": "",
+                "output": "",
+                **fields,
+            }
+        )
+        return step_id
+
+    def in_order(model_calls: list[dict[str, Any]], tool_calls: list[Any]) -> list[Any]:
+        """Model turns (None: the model reading results, or writing the answer) and tool
+        calls, by start time."""
+        items = [(c, None) for c in model_calls] + list(tool_calls)
+        return sorted(items, key=lambda item: item[0]["started_ms"])
+
+    for call, result in in_order(answer.model_calls, [(c, c) for c in answer.tool_calls]):
+        if result is None:
+            add(None, "orchestrator", call)
+            continue
+        delegated = call["tool"].startswith("ask_")
+        agent = call["tool"].removeprefix("ask_") if delegated else call["tool"]
+        if agent not in ("make_chart", "sql_agent", "explain_agent", "decision_agent"):
+            agent = "orchestrator"
+        run = call.get("run")
+        output = call["output"]
+        if delegated and not call["is_error"]:
+            output = json.loads(output)["data"]["answer"]
+        parent = add(
+            None,
+            agent,
+            call,
+            tool=call["tool"],
+            cost_usd=run["cost_usd"] if run else None,
+            input=summary(call["input"].get("question", call["input"])),
+            output=summary(output),
+        )
+        if not (delegated and run and not call["is_error"]):
+            note_steps.append(parent)
+            continue
+        results = json.loads(call["output"])["data"]["tool_results"]
+        inner_calls = list(zip(run["tool_calls"], results, strict=True))
+        for inner, inner_result in in_order(run["model_calls"], inner_calls):
+            if inner_result is None:
+                add(parent, agent, inner)
+                continue
+            note_steps.append(
+                add(
+                    parent,
+                    agent,
+                    inner,
+                    tool=inner["tool"],
+                    input=summary(inner_result.get("input", {})),
+                    output=summary(inner_result["output"]),
+                )
+            )
+    steps.sort(key=lambda s: (s["started_ms"], s["id"]))
+    return steps, note_steps
+
+
 def turn(question: str, answer: Answer) -> dict[str, Any]:
     steps, outputs = answer_steps(answer), tool_outputs(answer)
     assert len(steps) == len(outputs)  # one note per tool output, in the same order
     markdown, unsupported = annotate(answer.text, outputs, question)
+    trace_steps, note_steps = trace(answer)
+    notes = [note(i, s, o) for i, (s, o) in enumerate(zip(steps, outputs, strict=True), 1)]
+    for item, step_id in zip(notes, note_steps, strict=True):
+        item["step"] = step_id
     return {
         "question": question,
         "answer": markdown,
         "unsupported": unsupported,
         "stop_reason": answer.stop_reason,
         "cost_usd": answer.cost_usd,
-        "notes": [note(i, s, o) for i, (s, o) in enumerate(zip(steps, outputs, strict=True), 1)],
+        "notes": notes,
+        "trace": trace_steps,
     }
 
 

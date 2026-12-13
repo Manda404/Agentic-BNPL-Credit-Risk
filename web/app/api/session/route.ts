@@ -3,10 +3,12 @@ import { SESSION_COOKIE, backend } from "@/lib/backend";
 
 const TWELVE_HOURS = 12 * 3600;
 
+/** Sign in, or with `create: true` open an account first; both end with the session cookie. */
 export async function POST(request: NextRequest) {
-  const response = await backend("/api/session", {
+  const { name, password, create } = await request.json();
+  const response = await backend(create ? "/api/users" : "/api/session", {
     method: "POST",
-    body: JSON.stringify(await request.json()),
+    body: JSON.stringify({ name, password }),
   });
   const body = await response.json();
   if (!response.ok) return NextResponse.json(body, { status: response.status });

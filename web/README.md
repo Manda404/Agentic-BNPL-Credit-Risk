@@ -10,11 +10,13 @@ avec le jeton de session gardé dans un cookie httpOnly. Décision : D34 dans
 Depuis la racine du projet, base PostgreSQL démarrée (`make db-up`) :
 
 ```bash
-make app-user NAME=<nom>   # une fois par analyste : demande un mot de passe
 make web-install           # une fois : dépendances Node
 make web-api               # terminal 1 : agents, http://127.0.0.1:8001
 make web                   # terminal 2 : interface, http://localhost:3000
 ```
+
+Un compte se crée sur la page de connexion (« Créer un compte ») ou, en ligne de
+commande, avec `make app-user NAME=<nom>` : les deux écrivent le même fichier `.app_users`.
 
 `BNPL_BACKEND_URL` change l'adresse du backend (par défaut `http://127.0.0.1:8001`).
 

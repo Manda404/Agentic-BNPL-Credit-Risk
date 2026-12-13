@@ -38,3 +38,30 @@ def test_a_model_version_gets_no_note_call_but_a_made_up_one_is_still_flagged() 
     assert unsupported == []
     _, unsupported = annotate("Modèle 2031-01-01_000000.", [output], "")
     assert unsupported  # an invented version stays flagged
+
+
+def test_an_analyst_opens_an_account_from_the_sign_in_page(tmp_path) -> None:
+    from fastapi.testclient import TestClient
+
+    from bnpl_credit_risk.agent.web_api import create_web_app
+    from bnpl_credit_risk.settings import get_settings
+
+    settings = get_settings().model_copy(
+        update={
+            "app_users_file": str(tmp_path / "users"),
+            "web_secret_file": str(tmp_path / "secret"),
+        }
+    )
+    http = TestClient(create_web_app(settings, client=object()))
+    new = {"name": " Rostand ", "password": "correct horse battery"}
+
+    opened = http.post("/api/users", json=new)
+    assert opened.status_code == 200 and opened.json()["user"] == "Rostand"
+    me = http.get("/api/me", headers={"Authorization": f"Bearer {opened.json()['token']}"})
+    assert me.json() == {"user": "Rostand"}  # signed in straight away
+    assert http.post("/api/session", json=new).status_code == 200  # same file as make app-user
+
+    assert http.post("/api/users", json=new).status_code == 409
+    assert http.post("/api/users", json={"name": "Ana", "password": "short"}).status_code == 400
+    agent = http.post("/api/users", json={"name": "sql_agent", "password": "x" * 12})
+    assert agent.status_code == 400 and "agent" in agent.json()["detail"]

@@ -27,7 +27,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from bnpl_credit_risk.agent.auth import sign_in
+from bnpl_credit_risk.agent.auth import add_user, sign_in
 from bnpl_credit_risk.agent.figures import figure_sources
 from bnpl_credit_risk.agent.llm import Answer
 from bnpl_credit_risk.agent.orchestrator import ask_orchestrator, tool_outputs
@@ -178,6 +178,25 @@ def create_web_app(
         if user is None:
             raise HTTPException(401, "Nom inconnu ou mot de passe incorrect.")
         return {"user": user, "token": make_token(user, secret)}
+
+    @app.post("/api/users")
+    def create_account(credentials: Credentials) -> dict[str, str]:
+        """Self-service account, same file and rules as `make app-user`, then signed in."""
+        name = credentials.name.strip()
+        try:
+            add_user(users, name, credentials.password)
+        except ValueError as exc:
+            reason = str(exc)
+            if "already exists" in reason:
+                raise HTTPException(409, "Ce nom est déjà pris : connectez-vous.") from exc
+            if "12 characters" in reason:
+                raise HTTPException(
+                    400, "Le mot de passe doit faire au moins 12 caractères."
+                ) from exc
+            raise HTTPException(
+                400, "Ce nom n'est pas accepté (nom d'un agent, ou caractère « : »)."
+            ) from exc
+        return {"user": name, "token": make_token(name, secret)}
 
     @app.get("/api/me")
     def me(user: Annotated[str, Depends(current_user)]) -> dict[str, str]:

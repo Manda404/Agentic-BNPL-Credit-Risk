@@ -67,7 +67,11 @@
 .submit:hover:not(:disabled) { background: var(--ink-2); }
 .submit:disabled { opacity: 0.7; }
 .help { font-size: 13px; color: var(--muted); }
-.help code { font-size: 12px; }
+.rule { font-weight: 400; font-size: 13px; color: var(--muted); }
+.switch {
+  background: none; border: 0; padding: 0; color: var(--note); font-weight: 600;
+  text-decoration: underline; text-underline-offset: 3px;
+}
 
 @media (max-width: 820px) {
   .page { grid-template-columns: 1fr; }

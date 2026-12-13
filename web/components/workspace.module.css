@@ -128,12 +128,17 @@
 
 /* ---------- Content column ---------- */
 .main { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg); }
+/* The name in the middle, the search and Sources on the right; the empty first column keeps
+   the name centred on the column, whatever the width of the buttons. */
 .mainHead {
-  display: flex; align-items: center; justify-content: space-between; gap: var(--s-4);
-  padding: var(--s-5) var(--s-7); border-bottom: 1px solid var(--line);
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--s-4);
+  padding: var(--s-4) var(--s-7); border-bottom: 1px solid var(--line);
 }
-.pageTitle { font-family: var(--font-display); font-size: 22px; line-height: 28px; font-weight: 600; }
-.headActions { display: flex; align-items: center; gap: var(--s-3); }
+.titleBlock { grid-column: 2; display: grid; justify-items: center; text-align: center; }
+.pageTitle { font-family: var(--font-display); font-size: 24px; line-height: 30px; font-weight: 600; }
+.pageSubtitle { font-size: var(--t-sm); line-height: var(--l-sm); color: var(--text-2); }
+.keep { white-space: nowrap; }
+.headActions { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: var(--s-3); }
 .search {
   display: inline-flex; align-items: center; gap: var(--s-3);
   height: 36px; padding: 0 var(--s-3) 0 var(--s-4);
@@ -525,8 +530,11 @@
   .railFoot { display: flex; align-items: center; margin-left: auto; padding: 0; border: 0; }
   .railActions { flex-direction: row; }
   .iconButton { width: 44px; height: 44px; }
-  .mainHead { padding: var(--s-3) var(--s-4); }
+  .mainHead { grid-template-columns: minmax(0, 1fr) auto; padding: var(--s-3) var(--s-4); }
+  .titleBlock { grid-column: 1; justify-items: start; text-align: left; }
+  .headActions { grid-column: 2; }
   .pageTitle { font-size: 18px; line-height: 24px; }
+  .pageSubtitle { font-size: var(--t-xs); line-height: var(--l-xs); }
   .searchText { display: none; }
   .search, .ghostButton { height: 44px; }
   .page { padding: var(--s-4); }

@@ -589,7 +589,12 @@ export default function Workspace({ account }: { account: ReactNode }) {
 
         <main className={styles.main} id="contenu">
           <header className={styles.mainHead}>
-            <h1 className={styles.pageTitle}>Portefeuille BNPL</h1>
+            <div className={styles.titleBlock}>
+              <h1 className={styles.pageTitle}>Radar crédit</h1>
+              <p className={styles.pageSubtitle}>
+                (risque du paiement fractionné – <span className={styles.keep}>« <span lang="en">Buy Now, Pay Later</span> »)</span>
+              </p>
+            </div>
             <div className={styles.headActions}>
               <button
                 ref={searchButton}

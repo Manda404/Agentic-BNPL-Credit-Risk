@@ -83,7 +83,7 @@ confirmer par vous.**
 | `--t-sm` | 13 / 20 | notes, rail, métadonnées |
 | `--t-md` | 15 / 24 | réponse (65–75 caractères par ligne) |
 | `--t-lg` | 17 / 26 | sous-texte de connexion, titres de carte |
-| `--t-xl` | 26 / 32 | question (serif), « Portefeuille BNPL » |
+| `--t-xl` | 26 / 32 | question (serif) ; « Radar crédit » en 24 / 30 |
 | `--t-num` | 40 / 44 | probabilité de la carte Décision (mono) |
 | `--t-hero` | 60 / 64 | « Vos agents analysent. Vous décidez. » (serif, 44 px sur téléphone) |
 
@@ -176,7 +176,7 @@ décide. Une colonne centrée de 1 120 px au plus, sur la trame fine de 32 px (t
 ```
 ≥ 1440 px
 ┌────────────┬──────────────────────────────────────────────┬────────────────────┐
-│ rail 220   │ Portefeuille BNPL (serif)        [⌕ ⌘K]      │ Sources (serif) N  │
+│ rail 220   │      Radar crédit (serif)        [⌕ ⌘K]      │ Sources (serif) N  │
 │ [C] Copil. │ ┌tuile┐ ┌tuile┐ ┌tuile┐  (mini-courbe)       │ ┌① Agent SQL     ┐ │
 │ ▣ Nouvelle │                                              │ │ source · étape 2│ │
 │   question │ ┌ carte réponse (rayon 16) ───────────────┐  │ │ ▸ SQL ▸ Tableau │ │
@@ -248,7 +248,10 @@ décide. Une colonne centrée de 1 120 px au plus, sur la trame fine de 32 px (t
 
 ### En-tête et palette ⌘K
 
-- Le titre en serif « Portefeuille BNPL ».
+- Au centre de la colonne, le nom en serif « Radar crédit » (24 / 30), et sous lui, en
+  `--t-sm` `--text-2`, ce que l'outil couvre : « (risque du paiement fractionné – « Buy Now, Pay
+  Later ») ». Une première colonne vide garde le nom centré quelle que soit la largeur des
+  boutons. Sur téléphone, le nom passe à gauche.
 - Le bouton de recherche « Rechercher ⌘K » (raccourci en mono). ⌘K ou Ctrl+K l'ouvre aussi.
 - La palette est un `<dialog>` natif modal, avec un champ et une liste filtrée (`role="listbox"`,
   flèches, Entrée, Échap). Elle propose :

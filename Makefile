@@ -1,6 +1,6 @@
 .PHONY: install lint format format-check typecheck test ci predict-batch clean serve-api test-api \
 	db-up db-down db-reset db-migrate db-load db-score db-explain db-monitor db-psql db-diagram \
-	campaign-list campaign-approve campaign-cancel campaign-measure app-user web-api web-install web web-demo model-card
+	campaign-list campaign-approve campaign-cancel campaign-measure app-user web-api web-api-dev web-install web web-demo model-card
 
 install:
 	poetry install
@@ -84,6 +84,10 @@ campaign-measure:
 # Un utilisateur par make app-user NAME=<nom>.
 web-api:
 	poetry run python -m bnpl_credit_risk.agent.web_api
+
+# Pareil, mais l'API redémarre seule quand le code Python de src/ change (développement).
+web-api-dev:
+	poetry run uvicorn bnpl_credit_risk.agent.web_api:create_web_app --factory --host 127.0.0.1 --port 8001 --reload --reload-dir src
 
 web-install:
 	cd web && npm ci

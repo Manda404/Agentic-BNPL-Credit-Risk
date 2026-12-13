@@ -24,6 +24,7 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -331,3 +332,37 @@ class AuditLog(Base):
     arguments: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     sql_text: Mapped[str | None] = mapped_column(Text)
     model_version: Mapped[str | None] = mapped_column(String(64))
+
+
+# --------------------------------------------------------------------------- #
+# Conversations of the analysts in the web app (kept until the analyst deletes them)
+# --------------------------------------------------------------------------- #
+
+
+class Conversation(Base):
+    """One conversation of an analyst: its title is its first question."""
+
+    __tablename__ = "conversation"
+
+    conversation_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_name: Mapped[str] = mapped_column(String(64), index=True)
+    title: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ConversationTurn(Base):
+    """A question and the reply the app showed (answer, trace, notes, charts), in order.
+    Deleting the conversation deletes its turns; `audit_log` keeps its own rows."""
+
+    __tablename__ = "conversation_turn"
+    __table_args__ = (UniqueConstraint("conversation_id", "position"),)
+
+    turn_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    conversation_id: Mapped[int] = mapped_column(
+        ForeignKey("conversation.conversation_id", ondelete="CASCADE")
+    )  # indexed by the unique (conversation_id, position)
+    position: Mapped[int] = mapped_column(Integer)
+    question: Mapped[str] = mapped_column(Text)
+    reply: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

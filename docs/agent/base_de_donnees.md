@@ -64,6 +64,8 @@ Elles sont regroupées en 8 domaines, avec les mêmes couleurs que l'image.
 | | `data_split_assignment` | le côté (`train` ou `test`) d'une demande dans un découpage | `split_id` + `application_id` | 10 345 par découpage |
 | | `model_version` | un modèle approuvé et le découpage sur lequel il a été entraîné | `model_version` | 1 par modèle publié |
 | Journal | `audit_log` | une action d'un utilisateur ou d'un agent | `event_id` | 0 au départ |
+| Conversations | `conversation` | une conversation d'un analyste dans l'interface web ; son titre est sa première question | `conversation_id` | 0 au départ |
+| | `conversation_turn` | une question et la réponse affichée (texte, déroulé, notes, graphiques), dans l'ordre | `turn_id` ; unique : `conversation_id` + `position` | 0 au départ |
 
 77 355 échéances = la somme des mensualités des 10 345 prêts (3, 6, 9 ou 12 chacun).
 
@@ -102,9 +104,12 @@ Une flèche va de la table qui porte la clé étrangère vers la table référen
 | `data_split_assignment` | `application` | `application_id` | plusieurs → un | une demande peut être en train dans un découpage, en test dans un autre |
 | `model_version` | `data_split` | `split_id` | plusieurs → un | sur quel découpage le modèle a été entraîné |
 | `prediction` | `model_version` | `model_version` | plusieurs → un | quel modèle a produit le score |
+| `conversation_turn` | `conversation` | `conversation_id` | plusieurs → un | les échanges d'une conversation ; supprimer la conversation supprime ses échanges |
 
 `audit_log` n'a volontairement aucun lien : le journal doit pouvoir tout
-enregistrer, même une question sur un client qui n'existe pas.
+enregistrer, même une question sur un client qui n'existe pas. Supprimer une
+conversation ne touche donc pas au journal. Le rôle des agents (`agent_readonly`)
+ne lit pas les conversations.
 
 ## 4. Les règles inscrites dans la structure
 

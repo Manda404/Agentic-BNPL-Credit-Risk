@@ -34,6 +34,7 @@ DOMAINS = {
     "split": ("Découpage train / test et versions du modèle", "#fdf3dc", "#b7860b"),
     "campaign": ("Campagnes et actions", "#e2f3f3", "#2f8a8a"),
     "audit": ("Journal", "#f1f1f1", "#777777"),
+    "conversation": ("Conversations des analystes", "#f6eef0", "#9a5a6b"),
 }
 
 # table -> (column, row, domain); columns run left to right, rows top to bottom.
@@ -57,6 +58,8 @@ LAYOUT = {
     "prediction": (4, 2, "model"),
     "model_version": (5, 2, "split"),
     "monitoring_report": (5, 3, "model"),
+    "conversation": (0, 3, "conversation"),
+    "conversation_turn": (1, 3, "conversation"),
 }
 
 BOX_WIDTH = 4.7

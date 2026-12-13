@@ -35,6 +35,8 @@ EXPECTED_TABLES = {
     "data_split",
     "data_split_assignment",
     "model_version",
+    "conversation",
+    "conversation_turn",
 }
 
 
@@ -73,6 +75,7 @@ def test_downgrade_then_upgrade_round_trips(migrated_db: str, alembic_config: Co
         f"CREATE TABLE {SCHEMA}.agent_probe (id int)",
         f"SELECT * FROM {SCHEMA}.customer",
         f"INSERT INTO {SCHEMA}.audit_log (user_name) VALUES ('agent')",
+        f"SELECT * FROM {SCHEMA}.conversation_turn",  # the analysts' conversations stay private
     ],
 )
 def test_agent_role_has_no_privilege(migrated_db: str, readonly_url: str, statement: str) -> None:
@@ -171,3 +174,45 @@ def test_model_scores_applications_it_has_never_seen(guarded_db: Engine, applica
 def test_model_cannot_score_an_application_it_was_trained_on(guarded_db: Engine) -> None:
     with pytest.raises(IntegrityError, match="application 1 was used to train model v1"):
         _predict(guarded_db, 1)
+
+
+def test_deleting_a_conversation_deletes_its_turns(migrated_db: str) -> None:
+    engine = create_db_engine(migrated_db)
+    try:
+        with engine.begin() as connection:
+            conversation = connection.execute(
+                text(
+                    f"INSERT INTO {SCHEMA}.conversation (user_name, title)"
+                    " VALUES ('ana', 'q') RETURNING conversation_id"
+                )
+            ).scalar_one()
+            for position in (1, 2):
+                connection.execute(
+                    text(
+                        f"INSERT INTO {SCHEMA}.conversation_turn"
+                        " (conversation_id, position, question, reply)"
+                        " VALUES (:c, :p, 'q', '{}')"
+                    ),
+                    {"c": conversation, "p": position},
+                )
+            # one turn per position
+            with pytest.raises(IntegrityError), connection.begin_nested():
+                connection.execute(
+                    text(
+                        f"INSERT INTO {SCHEMA}.conversation_turn"
+                        " (conversation_id, position, question, reply)"
+                        " VALUES (:c, 1, 'q', '{}')"
+                    ),
+                    {"c": conversation},
+                )
+            connection.execute(
+                text(f"DELETE FROM {SCHEMA}.conversation WHERE conversation_id = :c"),
+                {"c": conversation},
+            )
+            left = connection.execute(
+                text(f"SELECT count(*) FROM {SCHEMA}.conversation_turn WHERE conversation_id = :c"),
+                {"c": conversation},
+            ).scalar_one()
+        assert left == 0
+    finally:
+        engine.dispose()

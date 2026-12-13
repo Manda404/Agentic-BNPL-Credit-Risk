@@ -11,8 +11,7 @@ Depuis la racine du projet, base PostgreSQL démarrée (`make db-up`) :
 
 ```bash
 make web-install           # une fois : dépendances Node
-make web-api               # terminal 1 : agents, http://127.0.0.1:8001
-# ou make web-api-dev       # pareil, et redémarre seule quand le code de src/ change
+make web-api-dev           # terminal 1 : agents, http://127.0.0.1:8001 (redémarre seule quand le code change)
 make web                   # terminal 2 : interface, http://localhost:3000
 ```
 

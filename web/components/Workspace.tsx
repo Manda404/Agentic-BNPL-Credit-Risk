@@ -113,7 +113,7 @@ function failureOf(status: number, body: { detail?: unknown }, question: string,
     return {
       title: "Le service des agents ne répond pas",
       detail:
-        "Il est arrêté ou en train de redémarrer. Réessayez dans un instant ; s’il reste indisponible, il doit être relancé (make web-api).",
+        "Il est arrêté ou en train de redémarrer. Réessayez dans un instant ; s’il reste indisponible, il doit être relancé (make web-api-dev).",
       question,
       steps,
     };

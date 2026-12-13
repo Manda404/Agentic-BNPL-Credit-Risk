@@ -1,6 +1,6 @@
 """Backend of the web front-end (web/, Next.js): sign-in, questions, charts.
 
-Run: `make web-api` (http://127.0.0.1:8001). Only the Next.js server calls it, so it
+Run: `make web-api-dev` (http://127.0.0.1:8001). Only the Next.js server calls it, so it
 listens on localhost and the browser never sees the session secret, the database
 or the Claude API key. Each question goes to the orchestrator under the signed-in
 user's name, which `audit_log` keeps.

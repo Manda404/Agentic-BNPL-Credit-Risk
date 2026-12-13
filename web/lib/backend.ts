@@ -1,4 +1,4 @@
-// Server-only: the Python backend (make web-api) is reached from Next.js, never from the browser.
+// Server-only: the Python backend (make web-api-dev) is reached from Next.js, never from the browser.
 import "server-only";
 import type { NextRequest } from "next/server";
 
@@ -18,7 +18,7 @@ export async function backend(path: string, init: RequestInit = {}, token?: stri
     return await fetch(`${BACKEND}${path}`, { ...init, headers, cache: "no-store" });
   } catch {
     return Response.json(
-      { detail: "Le service des agents ne répond pas. Lancez make web-api, puis réessayez." },
+      { detail: "Le service des agents ne répond pas. Lancez make web-api-dev, puis réessayez." },
       { status: 503 },
     );
   }

@@ -1,114 +1,115 @@
 .PHONY: install lint format format-check typecheck test ci predict-batch clean serve-api test-api \
 	db-up db-down db-reset db-migrate db-load db-score db-explain db-monitor db-psql db-diagram \
-	campaign-list campaign-approve campaign-cancel campaign-measure app-user web-api web-api-dev web-install web web-demo model-card
+	campaign-list campaign-approve campaign-cancel campaign-measure help app-user web-api-dev web-install web web-demo model-card
 
-install:
+.DEFAULT_GOAL := help
+
+help: ## Affiche cette liste : chaque commande et ce qu'elle fait
+	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  make %-18s %s\n", $$1, $$2}'
+
+install: ## Installe les dépendances Python (poetry)
 	poetry install
 
-lint:
+lint: ## Cherche les erreurs de style dans le code Python (ruff)
 	poetry run ruff check .
 
-format:
+format: ## Remet en forme le code Python (ruff)
 	poetry run ruff format .
 
-format-check:
+format-check: ## Vérifie la mise en forme sans rien modifier
 	poetry run ruff format --check .
 
-typecheck:
+typecheck: ## Vérifie les types du code Python (mypy)
 	poetry run python -m mypy src
 
-test:
+test: ## Lance tous les tests Python (pytest)
 	poetry run python -m pytest
 
 # Same checks as .github/workflows/ci.yml, to run before pushing.
-ci: lint format-check typecheck test
+ci: lint format-check typecheck test ## Les mêmes contrôles que GitHub avant un push : style, forme, types, tests
 
-predict-batch:
+predict-batch: ## Note un fichier CSV de demandes et écrit les prédictions
 	poetry run bnpl-risk predict-batch --input data/processed/applications_to_score.csv --output data/predictions/predictions.csv
 
-clean:
+clean: ## Supprime les fichiers temporaires (caches, couverture)
 	find . -type d -name "__pycache__" -exec rm -rf {} +
 	rm -rf .pytest_cache .ruff_cache .mypy_cache htmlcov .coverage
 
 # FastAPI : la clé BNPL_API_API_KEY doit être configurée avant le démarrage.
-serve-api:
+serve-api: ## Démarre l'API de scoring (FastAPI)
 	poetry run bnpl-api
 
-test-api:
+test-api: ## Lance seulement les tests de l'API de scoring
 	poetry run python -m pytest tests/integration/test_realtime_api.py --no-cov
 
 # Base opérationnelle (docker-compose.db.yml). Copier .env.example en .env d'abord.
 DB_COMPOSE = docker compose --env-file .env -f docker-compose.db.yml
 
-db-up:
+db-up: ## Démarre la base PostgreSQL (Docker)
 	$(DB_COMPOSE) up -d --wait
 
-db-down:
+db-down: ## Arrête la base PostgreSQL, sans effacer les données
 	$(DB_COMPOSE) down
 
 # Supprime le volume : la base repart de zéro (rôles recréés, schéma à migrer).
-db-reset:
+db-reset: ## Efface la base et la recrée vide, puis applique les migrations
 	$(DB_COMPOSE) down -v
 	$(DB_COMPOSE) up -d --wait
 	$(MAKE) db-migrate
 
-db-migrate:
+db-migrate: ## Met le schéma de la base à jour (alembic)
 	poetry run alembic upgrade head
 
-db-load:
+db-load: ## Charge le jeu de données complet dans la base (relancer ne crée pas de doublon)
 	poetry run python -m bnpl_credit_risk.data_platform.ingestion
 
-db-score:
+db-score: ## Note les demandes avec le modèle et écrit les scores en base
 	poetry run python -m bnpl_credit_risk.data_platform.scoring
 
-db-explain:
+db-explain: ## Calcule les explications (SHAP) des scores en base
 	poetry run python -m bnpl_credit_risk.data_platform.explanations
 
-db-monitor:
+db-monitor: ## Mesure les performances du modèle sur les prêts dont on connaît l'issue
 	poetry run python -m bnpl_credit_risk.data_platform.monitoring
 
 # Campagnes : la validation est humaine (BY = votre nom), aucun agent ne peut la faire.
-campaign-list:
+campaign-list: ## Liste les campagnes
 	poetry run python -m bnpl_credit_risk.data_platform.campaigns list
 
-campaign-approve:
+campaign-approve: ## Valide une campagne : make campaign-approve ID=<id> BY=<votre nom>
 	poetry run python -m bnpl_credit_risk.data_platform.campaigns approve $(ID) --by "$(BY)"
 
-campaign-cancel:
+campaign-cancel: ## Annule une campagne : make campaign-cancel ID=<id>
 	poetry run python -m bnpl_credit_risk.data_platform.campaigns cancel $(ID)
 
-campaign-measure:
+campaign-measure: ## Mesure les résultats d'une campagne : make campaign-measure ID=<id>
 	poetry run python -m bnpl_credit_risk.data_platform.campaigns measure $(ID)
 
-# Interface web : make web-api (agents, port 8001) puis make web (http://localhost:3000).
+# Interface web : make web-api-dev (agents, port 8001) puis make web (http://localhost:3000).
 # Un utilisateur par make app-user NAME=<nom>.
-web-api:
-	poetry run python -m bnpl_credit_risk.agent.web_api
-
-# Pareil, mais l'API redémarre seule quand le code Python de src/ change (développement).
-web-api-dev:
+web-api-dev: ## Démarre les agents de l'interface web (port 8001) ; redémarre seul quand le code de src/ change
 	poetry run uvicorn bnpl_credit_risk.agent.web_api:create_web_app --factory --host 127.0.0.1 --port 8001 --reload --reload-dir src
 
-web-install:
+web-install: ## Installe les dépendances de l'interface web (une fois)
 	cd web && npm ci
 
-web:
+web: ## Démarre l'interface web (http://localhost:3000)
 	cd web && npm run dev
 
 # Les trois scénarios du README par le backend web, écrits dans docs/agent/demo_web.md.
-web-demo:
+web-demo: ## Joue les trois scénarios de démo et les écrit dans docs/agent/demo_web.md (coûte quelques centimes d'IA)
 	poetry run python -m bnpl_credit_risk.agent.web_demo
 
-app-user:
+app-user: ## Crée un compte pour l'interface web : make app-user NAME=<nom>
 	poetry run python -m bnpl_credit_risk.agent.auth "$(NAME)"
 
 # Model card + audit d'équité du modèle publié (S18) : à relancer à chaque nouveau modèle.
-model-card:
+model-card: ## Régénère la fiche du modèle et l'audit d'équité
 	poetry run python -m bnpl_credit_risk.evaluation.model_card
 
-db-psql:
+db-psql: ## Ouvre une console SQL sur la base
 	$(DB_COMPOSE) exec postgres psql -U bnpl_owner -d bnpl
 
 # Régénère docs/agent/images/schema_base_de_donnees.png depuis les modèles SQLAlchemy.
-db-diagram:
+db-diagram: ## Régénère l'image du schéma de la base
 	poetry run python -m bnpl_credit_risk.data_platform.diagram

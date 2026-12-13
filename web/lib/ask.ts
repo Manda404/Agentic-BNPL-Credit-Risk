@@ -10,23 +10,24 @@ export type StepEvent =
 
 const SILENCE_MS = 20_000; // the backend pings every 15 s: past this, the stream is dead
 
-async function plain(question: string, signal: AbortSignal): Promise<Reply> {
+async function plain(question: string, conversation: number | null, signal: AbortSignal): Promise<Reply> {
   const response = await fetch("/api/ask", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ question }),
+    body: JSON.stringify({ question, conversation_id: conversation }),
     signal,
   });
   return { status: response.status, body: await response.json().catch(() => ({})) };
 }
 
 /**
- * The answer to `question`, with each step passed to `onStep` as it starts and ends.
+ * The answer to `question` in `conversation` (null: a new one), with each step passed to `onStep` as it starts and ends.
  * Falls back to /api/ask (and calls `onFallback`) when the stream cannot open, stays
  * silent for 20 s, or ends without an answer. A 401 or 422 is returned, not retried.
  */
 export async function ask(
   question: string,
+  conversation: number | null,
   onStep: (event: StepEvent) => void,
   onFallback: () => void,
   signal: AbortSignal,
@@ -43,7 +44,7 @@ export async function ask(
     const response = await fetch("/api/ask/stream", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question }),
+      body: JSON.stringify({ question, conversation_id: conversation }),
       signal: stream.signal,
     });
     if (response.status === 401 || response.status === 422) {
@@ -85,5 +86,5 @@ export async function ask(
   }
   if (signal.aborted) throw new DOMException("Aborted", "AbortError");
   onFallback();
-  return plain(question, signal);
+  return plain(question, conversation, signal);
 }

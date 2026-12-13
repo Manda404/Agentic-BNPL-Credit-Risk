@@ -63,6 +63,8 @@ export type Turn = {
   cost_usd: number | null;
   notes: Note[];
   trace: TraceStep[];
+  conversation_id?: number | null; // set on a fresh reply, not on a kept one
+  saved?: boolean; // false: shown, but not kept in the conversation
 };
 
 export type Portfolio = {

@@ -210,16 +210,33 @@ décide. Une colonne centrée de 1 120 px au plus, sur la trame fine de 32 px (t
 ### Rail
 
 - Le logo et « BNPL Risk Platform » (serif 16, sur deux lignes dans le rail de 220 px).
-- « Nouvelle question » :
+- « Nouvelle conversation » :
   - c'est une tuile de rayon 10, avec un état actif (`--surface-on`, filet `--accent` à
     gauche) tant que l'écran est vide ;
-  - elle vide le fil et met le focus dans la zone de question.
-- « Portefeuille » est l'accueil, avec les tuiles. Il ne porte pas `aria-current` (seul « Nouvelle
-  question » le porte sur l'accueil), pour qu'un seul élément du rail soit marqué actif.
+  - elle ouvre une conversation vide (la précédente reste enregistrée) et met le focus dans la
+    zone de question.
+- « Portefeuille » remonte en haut de la colonne, aux tuiles, sans quitter la conversation. Il ne
+  porte pas `aria-current` (seul « Nouvelle conversation » le porte sur l'accueil), pour qu'un
+  seul élément du rail soit marqué actif.
 - « Demandes » ouvre la palette sur « Ouvrir une demande n° … ». Valider pose la question
   « Explique la décision pour la demande n° X ».
-- « Récent » liste les dernières questions de la session (texte tronqué sur une ligne) ; un clic
-  rouvre ce tour (réponse, sources et déroulé), sans relancer la question.
+- « Dans cette conversation » liste les questions de la conversation, la dernière en haut
+  (texte tronqué sur une ligne) ; un clic fait défiler jusqu'à cet échange et le sélectionne,
+  sans relancer la question.
+
+### Le fil de la conversation
+
+- Les échanges s'affichent l'un sous l'autre, du plus ancien au plus récent, chacun dans sa
+  carte : question, déroulé, décision, réponse, graphiques, contrôle des chiffres et coût. Une
+  nouvelle question s'ajoute en bas ; la carte « en cours » ou l'erreur se place après le fil.
+- Chaque question part avec le numéro de sa conversation : les agents relisent les cinq derniers
+  échanges (D37).
+- Un échange sélectionné (le dernier reçu, ou celui qu'on clique ou atteint au clavier) a un
+  filet `--line-field` quand le fil en compte plusieurs. Les Sources sont les siennes, avec en tête
+  « Question n sur N : … ». Chaque réponse numérote ses notes à partir de 1 : la mise en évidence
+  chiffre ↔ note ne joue que dans l'échange sélectionné, les Sources et les dialogues.
+- Seule la colonne des réponses défile vers un échange, jamais la page entière.
+- Une réponse que le serveur n'a pas pu enregistrer le dit dans son pied.
 - En pied : le compte (lu côté serveur, inchangé), le thème et la déconnexion.
 
 ### En-tête et palette ⌘K
@@ -228,7 +245,7 @@ décide. Une colonne centrée de 1 120 px au plus, sur la trame fine de 32 px (t
 - Le bouton de recherche « Rechercher ⌘K » (raccourci en mono). ⌘K ou Ctrl+K l'ouvre aussi.
 - La palette est un `<dialog>` natif modal, avec un champ et une liste filtrée (`role="listbox"`,
   flèches, Entrée, Échap). Elle propose :
-  - « Nouvelle question » ;
+  - « Nouvelle conversation » ;
   - « Ouvrir une demande n° … », quand le texte saisi est un nombre ;
   - « Changer de thème » ;
   - « Replier les Sources » ou « Déplier les Sources » ;

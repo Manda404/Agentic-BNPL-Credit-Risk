@@ -42,11 +42,12 @@ const SRC_MIN = 300;
 const SRC_MAX = 420;
 
 // Figure ↔ note highlight: the shell carries data-active-note; these rules light every
-// element with the same data-note. Static CSS, so hovering re-renders nothing.
+// element with the same data-note in the selected turn, the Sources and the dialogs (each
+// turn numbers its notes from 1). Static CSS, so hovering re-renders nothing.
 const HIGHLIGHT = Array.from({ length: 60 }, (_, i) => i + 1)
   .map(
     (n) =>
-      `[data-active-note="${n}"] [data-note="${n}"]{--hl-bg:var(--note-on);--hl-line:var(--accent);--pill-bg:var(--accent);--pill-fg:var(--on-accent);--fig-line:var(--accent)}`,
+      `[data-active-note="${n}"] :is(#sources,[data-selected],dialog) [data-note="${n}"]{--hl-bg:var(--note-on);--hl-line:var(--accent);--pill-bg:var(--accent);--pill-fg:var(--on-accent);--fig-line:var(--accent)}`,
   )
   .join("");
 
@@ -95,6 +96,16 @@ function useElapsed(since: number | null): number {
 
 const smooth = () => (matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
 
+/** Bring a card of the conversation to the top of the answer column. Only that column
+ * scrolls: scrollIntoView would also move the whole page inside the window. */
+function scrollToCard(id: string) {
+  const page = document.getElementById("reponse");
+  const card = document.getElementById(id);
+  if (!page || !card) return;
+  const top = card.getBoundingClientRect().top - page.getBoundingClientRect().top + page.scrollTop;
+  page.scrollTo({ top: Math.max(0, top - 24), behavior: smooth() });
+}
+
 function failureOf(status: number, body: { detail?: unknown }, question: string, steps: TraceStep[]): Failure {
   const detail = typeof body.detail === "string" ? body.detail : "";
   if (status === 503)
@@ -141,7 +152,8 @@ export default function Workspace({ account }: { account: ReactNode }) {
   const searchButton = useRef<HTMLButtonElement>(null);
   const focusAnswer = useRef(false);
   const inflight = useRef<AbortController | null>(null);
-  const [turns, setTurns] = useState<Turn[]>([]);
+  const [turns, setTurns] = useState<Turn[]>([]); // the conversation, oldest first
+  const [conversationId, setConversationId] = useState<number | null>(null);
   const [current, setCurrent] = useState<number | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
@@ -150,7 +162,7 @@ export default function Workspace({ account }: { account: ReactNode }) {
   const [drawer, setDrawer] = useState(false);
   const [announce, setAnnounce] = useState("");
   const [palette, setPalette] = useState<{ initial: string } | null>(null);
-  const [detail, setDetail] = useState<{ step: string | null } | null>(null);
+  const [detail, setDetail] = useState<{ step: string | null; turn: number | null } | null>(null);
 
   const width = useWidth();
   const railPref = usePref("rail");
@@ -163,8 +175,9 @@ export default function Workspace({ account }: { account: ReactNode }) {
 
   const turn = current === null ? null : turns[current];
   const notes = turn?.notes ?? [];
-  const home = !pending && !failure && !turn;
-  const runSteps = pending?.steps ?? failure?.steps ?? turn?.trace ?? [];
+  const home = !pending && !failure && turns.length === 0;
+  const detailTurn = detail?.turn != null ? turns[detail.turn] : null;
+  const runSteps = detailTurn?.trace ?? pending?.steps ?? failure?.steps ?? turn?.trace ?? [];
 
   function fill(question: string) {
     const field = composer.current;
@@ -187,12 +200,13 @@ export default function Workspace({ account }: { account: ReactNode }) {
     let steps: TraceStep[] = [];
     setPending({ question, since: Date.now(), steps, fallback: false });
     setFailure(null);
-    setCurrent(null);
     setEmptyHint(false);
     setAnnounce("Question envoyée.");
+    requestAnimationFrame(() => scrollToCard("pending"));
     try {
       const reply = await askAgents(
         question,
+        conversationId,
         (event) => {
           steps = applyStep(steps, event);
           setPending((p) => p && { ...p, steps });
@@ -211,6 +225,7 @@ export default function Workspace({ account }: { account: ReactNode }) {
       // One question at a time (pending guard), so `turns` is current here.
       setTurns([...turns, answered]);
       setCurrent(turns.length);
+      setConversationId(answered.conversation_id ?? conversationId);
       if (composer.current) composer.current.value = "";
       const missing = answered.unsupported.length;
       setAnnounce(
@@ -242,16 +257,25 @@ export default function Workspace({ account }: { account: ReactNode }) {
     router.replace("/login");
   }
 
+  /** A new, empty conversation; the current one stays kept on the server. */
   function startOver() {
+    inflight.current?.abort();
+    setTurns([]);
+    setConversationId(null);
     setCurrent(null);
+    setSeen(new Set());
     setFailure(null);
     fill("");
   }
 
   function goHome() {
-    setCurrent(null);
-    setFailure(null);
     document.getElementById("reponse")?.scrollTo({ top: 0, behavior: smooth() });
+  }
+
+  function showTurn(i: number) {
+    setCurrent(i);
+    setFailure(null);
+    scrollToCard(`turn-${i}`);
   }
 
   function toggleSources() {
@@ -271,14 +295,15 @@ export default function Workspace({ account }: { account: ReactNode }) {
 
   function revealFigure(n: string) {
     if (width === "narrow") setDrawer(false);
-    const figure = document.querySelector<HTMLButtonElement>(`#reponse [data-kind="figure"][data-note="${n}"]`);
+    const figure = document.querySelector<HTMLButtonElement>(`#reponse [data-selected] [data-kind="figure"][data-note="${n}"]`);
     figure?.scrollIntoView({ block: "center", behavior: smooth() });
     figure?.focus({ preventScroll: true });
   }
 
-  function openStep(step: string | null) {
+  /** The run of `turn` (default: the selected one, or the question in progress). */
+  function openStep(step: string | null, turn: number | null = detail?.turn ?? null) {
     if (width === "narrow") setDrawer(false);
-    setDetail({ step });
+    setDetail({ step, turn });
   }
 
   function commands(query: string): Command[] {
@@ -295,7 +320,7 @@ export default function Workspace({ account }: { account: ReactNode }) {
       ];
     }
     const all: Command[] = [
-      { id: "new", label: "Nouvelle question", run: startOver },
+      { id: "new", label: "Nouvelle conversation", run: startOver },
       { id: "app", label: "Ouvrir une demande n° …", hint: "tapez le numéro", fill: "n° " },
       { id: "home", label: "Portefeuille", run: goHome },
       { id: "theme", label: "Changer de thème", run: () => document.querySelector<HTMLButtonElement>("[data-theme-toggle]")?.click() },
@@ -310,9 +335,10 @@ export default function Workspace({ account }: { account: ReactNode }) {
   useEffect(() => {
     if (turn && focusAnswer.current) {
       focusAnswer.current = false;
-      heading.current?.focus();
+      heading.current?.focus({ preventScroll: true });
+      scrollToCard(`turn-${current}`);
     }
-  }, [turn]);
+  }, [turn, current]);
 
   // ⌘K / Ctrl+K opens the palette; N toggles the Sources; Escape closes the drawer.
   useEffect(() => {
@@ -341,7 +367,9 @@ export default function Workspace({ account }: { account: ReactNode }) {
   function light(target: EventTarget | null) {
     const root = shell.current;
     if (!root) return;
-    const n = (target as Element | null)?.closest?.("[data-note]")?.getAttribute("data-note");
+    const el = (target as Element | null)?.closest?.("[data-note]");
+    const elsewhere = el?.closest("[data-turn]") && !el.closest("[data-selected]");
+    const n = elsewhere ? null : el?.getAttribute("data-note");
     if (n) root.dataset.activeNote = n;
     else delete root.dataset.activeNote;
   }
@@ -388,11 +416,8 @@ export default function Workspace({ account }: { account: ReactNode }) {
     setPref("sourcesWidth", String(Math.min(SRC_MAX, Math.max(SRC_MIN, steps[event.key]))));
   }
 
-  const seenCurrent = current !== null && seen.has(current);
   const RailIcon = railOpen ? PanelLeftClose : PanelLeftOpen;
   const SourcesIcon = sourcesOpen ? PanelRightClose : PanelRightOpen;
-  const decision = turn ? decisionNote(turn.notes) : undefined;
-  const shap = turn ? shapNote(turn.notes) : undefined;
   const seconds = Math.floor(elapsed / 1000);
 
   return (
@@ -437,10 +462,10 @@ export default function Workspace({ account }: { account: ReactNode }) {
             className={styles.newQuestion}
             onClick={startOver}
             aria-current={home ? "page" : undefined}
-            title="Nouvelle question"
+            title="Nouvelle conversation"
           >
             <Plus size={16} aria-hidden />
-            <span className={styles.railText}>Nouvelle question</span>
+            <span className={styles.railText}>Nouvelle conversation</span>
           </button>
 
           <ul className={styles.railNav}>
@@ -462,7 +487,7 @@ export default function Workspace({ account }: { account: ReactNode }) {
             {turns.length > 0 && (
               <section aria-labelledby="rail-recent">
                 <h2 id="rail-recent" className={styles.railHeading}>
-                  Récent
+                  Dans cette conversation
                 </h2>
                 <ul className={styles.railList}>
                   {[...turns.keys()].reverse().map((i) => (
@@ -471,10 +496,7 @@ export default function Workspace({ account }: { account: ReactNode }) {
                         type="button"
                         aria-current={i === current ? "true" : undefined}
                         title={turns[i].question}
-                        onClick={() => {
-                          setCurrent(i);
-                          setFailure(null);
-                        }}
+                        onClick={() => showTurn(i)}
                       >
                         {turns[i].question}
                       </button>
@@ -530,8 +552,97 @@ export default function Workspace({ account }: { account: ReactNode }) {
           <div className={styles.page} id="reponse">
             <PortfolioTiles />
 
+            {turns.map((t, i) => (
+              <motion.article
+                key={i}
+                id={`turn-${i}`}
+                data-turn={i}
+                data-selected={i === current || undefined}
+                onClick={() => setCurrent(i)}
+                onFocus={() => setCurrent(i)}
+                className={styles.card}
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
+                aria-labelledby={`answer-title-${i}`}
+              >
+                <h2 id={`answer-title-${i}`} ref={i === turns.length - 1 ? heading : undefined} tabIndex={-1} className={styles.question}>
+                  {t.question}
+                </h2>
+                <RunTimeline steps={t.trace} done onOpen={() => openStep(null, i)} />
+                {(decisionNote(t.notes) || shapNote(t.notes)) && (
+                  <div className={styles.evidence}>
+                    {decisionNote(t.notes) && <DecisionCard note={decisionNote(t.notes)!} />}
+                    {shapNote(t.notes) && <ShapWaterfall note={shapNote(t.notes)!} />}
+                  </div>
+                )}
+                <Answer markdown={t.answer} />
+                <AnswerCharts notes={t.notes} />
+                <footer className={styles.answerFoot}>
+                  {t.unsupported.length === 0 ? (
+                    <p className={styles.check}>
+                      <CircleCheck size={15} aria-hidden />
+                      Chaque chiffre de cette réponse vient d’un résultat d’outil.
+                    </p>
+                  ) : (
+                    <section
+                      className={styles.alarm}
+                      id={`alarm-${i}`}
+                      tabIndex={-1}
+                      data-seen={seen.has(i) || undefined}
+                      aria-labelledby={`alarm-title-${i}`}
+                    >
+                      <TriangleAlert size={18} aria-hidden />
+                      <div>
+                        <h3 id={`alarm-title-${i}`} className={styles.alarmTitle}>
+                          {t.unsupported.length === 1 ? "1 chiffre sans source" : `${t.unsupported.length} chiffres sans source`}
+                        </h3>
+                        <p>
+                          Aucun résultat d’outil ne donne {t.unsupported.length === 1 ? "ce chiffre" : "ces chiffres"} :{" "}
+                          {t.unsupported.map((f, i) => (
+                            <span key={i}>
+                              {i > 0 && ", "}
+                              <mark className={styles.unsupportedFigure}>{f}</mark>
+                            </span>
+                          ))}
+                          .{" "}
+                          {t.unsupported.length === 1 ? "Vérifiez-le avant de le reprendre." : "Vérifiez-les avant de les reprendre."}
+                        </p>
+                        {!seen.has(i) && (
+                          <button
+                            type="button"
+                            className={styles.alarmButton}
+                            onClick={() => {
+                              setSeen(new Set(seen).add(i));
+                              // The button disappears: keep the focus on the banner, not on <body>.
+                              requestAnimationFrame(() => document.getElementById(`alarm-${i}`)?.focus());
+                            }}
+                          >
+                            J’ai vu
+                          </button>
+                        )}
+                      </div>
+                    </section>
+                  )}
+                  {t.saved === false && (
+                    <p className={styles.stopped}>Cette réponse n’a pas pu être enregistrée dans la conversation.</p>
+                  )}
+                  {t.cost_usd !== null && (
+                    <p className={styles.cost}>
+                      Coût de la réponse : <span className="num">{fmt.cost(t.cost_usd)}</span>
+                    </p>
+                  )}
+                  {t.stop_reason && t.stop_reason !== "end_turn" && (
+                    <p className={styles.stopped}>
+                      La réponse a été interrompue (<span translate="no">{t.stop_reason}</span>) : elle peut être
+                      incomplète.
+                    </p>
+                  )}
+                </footer>
+              </motion.article>
+            ))}
             {pending ? (
-              <section className={styles.card} aria-busy="true" aria-labelledby="pending-question">
+              <section id="pending" className={styles.card} aria-busy="true" aria-labelledby="pending-question">
                 <h2 id="pending-question" className={styles.question}>
                   {pending.question}
                 </h2>
@@ -567,93 +678,13 @@ export default function Workspace({ account }: { account: ReactNode }) {
                         </button>
                       )}
                       <button type="button" className={styles.ghostButton} onClick={startOver}>
-                        Nouvelle question
+                        Nouvelle conversation
                       </button>
                     </div>
                   </div>
                 </div>
               </section>
-            ) : turn ? (
-              <motion.article
-                key={current}
-                className={styles.card}
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
-                aria-labelledby="answer-title"
-              >
-                <h2 id="answer-title" ref={heading} tabIndex={-1} className={styles.question}>
-                  {turn.question}
-                </h2>
-                <RunTimeline steps={turn.trace} done onOpen={() => openStep(null)} />
-                {(decision || shap) && (
-                  <div className={styles.evidence}>
-                    {decision && <DecisionCard note={decision} />}
-                    {shap && <ShapWaterfall note={shap} />}
-                  </div>
-                )}
-                <Answer markdown={turn.answer} />
-                <AnswerCharts notes={turn.notes} />
-                <footer className={styles.answerFoot}>
-                  {turn.unsupported.length === 0 ? (
-                    <p className={styles.check}>
-                      <CircleCheck size={15} aria-hidden />
-                      Chaque chiffre de cette réponse vient d’un résultat d’outil.
-                    </p>
-                  ) : (
-                    <section
-                      className={styles.alarm}
-                      id="alarm"
-                      tabIndex={-1}
-                      data-seen={seenCurrent || undefined}
-                      aria-labelledby="alarm-title"
-                    >
-                      <TriangleAlert size={18} aria-hidden />
-                      <div>
-                        <h3 id="alarm-title" className={styles.alarmTitle}>
-                          {turn.unsupported.length === 1 ? "1 chiffre sans source" : `${turn.unsupported.length} chiffres sans source`}
-                        </h3>
-                        <p>
-                          Aucun résultat d’outil ne donne {turn.unsupported.length === 1 ? "ce chiffre" : "ces chiffres"} :{" "}
-                          {turn.unsupported.map((f, i) => (
-                            <span key={i}>
-                              {i > 0 && ", "}
-                              <mark className={styles.unsupportedFigure}>{f}</mark>
-                            </span>
-                          ))}
-                          .{" "}
-                          {turn.unsupported.length === 1 ? "Vérifiez-le avant de le reprendre." : "Vérifiez-les avant de les reprendre."}
-                        </p>
-                        {!seenCurrent && (
-                          <button
-                            type="button"
-                            className={styles.alarmButton}
-                            onClick={() => {
-                              setSeen(new Set(seen).add(current!));
-                              // The button disappears: keep the focus on the banner, not on <body>.
-                              requestAnimationFrame(() => document.getElementById("alarm")?.focus());
-                            }}
-                          >
-                            J’ai vu
-                          </button>
-                        )}
-                      </div>
-                    </section>
-                  )}
-                  {turn.cost_usd !== null && (
-                    <p className={styles.cost}>
-                      Coût de la réponse : <span className="num">{fmt.cost(turn.cost_usd)}</span>
-                    </p>
-                  )}
-                  {turn.stop_reason && turn.stop_reason !== "end_turn" && (
-                    <p className={styles.stopped}>
-                      La réponse a été interrompue (<span translate="no">{turn.stop_reason}</span>) : elle peut être
-                      incomplète.
-                    </p>
-                  )}
-                </footer>
-              </motion.article>
-            ) : (
+            ) : home ? (
               <section className={styles.card} aria-labelledby="empty-title">
                 <h2 id="empty-title" className={styles.question}>
                   Par où commencer l’analyse ?
@@ -669,7 +700,7 @@ export default function Workspace({ account }: { account: ReactNode }) {
                   ))}
                 </ul>
               </section>
-            )}
+            ) : null}
           </div>
 
           <form
@@ -753,6 +784,12 @@ export default function Workspace({ account }: { account: ReactNode }) {
             </button>
           </div>
 
+          {turn && turns.length > 1 && !pending && (
+            <p className={styles.sourcesFor}>
+              Question <span className="num">{current! + 1}</span> sur <span className="num">{turns.length}</span> :{" "}
+              {turn.question}
+            </p>
+          )}
           <div className={styles.strip}>
             {notes.map((n) => (
               <button
@@ -817,10 +854,10 @@ export default function Workspace({ account }: { account: ReactNode }) {
             open
             onClose={() => setDetail(null)}
             steps={runSteps}
-            notes={notes}
+            notes={detailTurn?.notes ?? notes}
             selected={detail.step}
-            onSelect={(step) => setDetail({ step })}
-            live={pending !== null}
+            onSelect={(step) => openStep(step)}
+            live={pending !== null && !detailTurn}
             elapsedMs={elapsed}
           />
         )}

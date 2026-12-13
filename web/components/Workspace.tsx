@@ -16,11 +16,12 @@ import {
   Plus,
   RotateCcw,
   Search,
+  Trash2,
   TriangleAlert,
   X,
 } from "lucide-react";
 import { ask as askAgents, type StepEvent } from "@/lib/ask";
-import type { Note, TraceStep, Turn } from "@/lib/types";
+import type { ConversationSummary, Note, TraceStep, Turn } from "@/lib/types";
 import Answer from "./Answer";
 import CommandPalette, { type Command } from "./CommandPalette";
 import AnswerCharts from "./AnswerCharts";
@@ -154,6 +155,10 @@ export default function Workspace({ account }: { account: ReactNode }) {
   const inflight = useRef<AbortController | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]); // the conversation, oldest first
   const [conversationId, setConversationId] = useState<number | null>(null);
+  const [conversations, setConversations] = useState<ConversationSummary[]>([]);
+  const [listFailed, setListFailed] = useState(false);
+  const [listVersion, setListVersion] = useState(0); // bumped to reload the list
+  const loadConversations = () => setListVersion((v) => v + 1);
   const [current, setCurrent] = useState<number | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
@@ -226,6 +231,7 @@ export default function Workspace({ account }: { account: ReactNode }) {
       setTurns([...turns, answered]);
       setCurrent(turns.length);
       setConversationId(answered.conversation_id ?? conversationId);
+      loadConversations();
       if (composer.current) composer.current.value = "";
       const missing = answered.unsupported.length;
       setAnnounce(
@@ -272,10 +278,62 @@ export default function Workspace({ account }: { account: ReactNode }) {
     document.getElementById("reponse")?.scrollTo({ top: 0, behavior: smooth() });
   }
 
-  function showTurn(i: number) {
-    setCurrent(i);
+  // The analyst's kept conversations, the last active first: loaded on arrival, and again
+  // (listVersion) after an answer or a deletion.
+  useEffect(() => {
+    let live = true;
+    fetch("/api/conversations")
+      .then(async (response) => {
+        if (!live) return;
+        if (response.status === 401) return router.replace("/login");
+        if (!response.ok) return setListFailed(true);
+        const list = (await response.json()) as ConversationSummary[];
+        if (!live) return;
+        setConversations(list);
+        setListFailed(false);
+      })
+      .catch(() => live && setListFailed(true));
+    return () => {
+      live = false;
+    };
+  }, [router, listVersion]);
+
+  /** Reopen a kept conversation where it stopped; a question asked next continues it. */
+  async function openConversation(id: number) {
+    if (id === conversationId && !pending) return;
+    inflight.current?.abort();
+    const response = await fetch(`/api/conversations/${id}`).catch(() => null);
+    if (response?.status === 401) return router.replace("/login");
+    if (!response?.ok) {
+      setAnnounce(response?.status === 404 ? "Cette conversation n’existe plus." : "La conversation n’a pas pu être ouverte. Réessayez.");
+      if (response?.status === 404) loadConversations();
+      return;
+    }
+    const opened = (await response.json()) as { turns: Turn[] };
+    setTurns(opened.turns);
+    setConversationId(id);
+    setSeen(new Set());
     setFailure(null);
-    scrollToCard(`turn-${i}`);
+    setCurrent(opened.turns.length ? opened.turns.length - 1 : null);
+    setAnnounce("Conversation ouverte.");
+    focusAnswer.current = true;
+  }
+
+  /** Delete a conversation and its replies, after confirmation; audit_log keeps its rows. */
+  async function deleteConversation(c: ConversationSummary) {
+    const sure = confirm(
+      `Supprimer la conversation « ${c.title} » ?\n\nSes questions et réponses seront effacées. Le journal d’audit garde la trace des appels des agents.`,
+    );
+    if (!sure) return;
+    const response = await fetch(`/api/conversations/${c.id}`, { method: "DELETE" }).catch(() => null);
+    if (response?.status === 401) return router.replace("/login");
+    if (!response || (!response.ok && response.status !== 404)) {
+      setAnnounce("La conversation n’a pas pu être supprimée. Réessayez.");
+      return;
+    }
+    if (c.id === conversationId) startOver();
+    setAnnounce("Conversation supprimée.");
+    loadConversations();
   }
 
   function toggleSources() {
@@ -484,21 +542,31 @@ export default function Workspace({ account }: { account: ReactNode }) {
           </ul>
 
           <div className={styles.railScroll}>
-            {turns.length > 0 && (
-              <section aria-labelledby="rail-recent">
-                <h2 id="rail-recent" className={styles.railHeading}>
-                  Dans cette conversation
+            {(conversations.length > 0 || listFailed) && (
+              <section aria-labelledby="rail-conversations">
+                <h2 id="rail-conversations" className={styles.railHeading}>
+                  Conversations
                 </h2>
+                {listFailed && <p className={styles.railNote}>Liste indisponible : la base ne répond pas.</p>}
                 <ul className={styles.railList}>
-                  {[...turns.keys()].reverse().map((i) => (
-                    <li key={i}>
+                  {conversations.map((c) => (
+                    <li key={c.id} className={styles.railItem}>
                       <button
                         type="button"
-                        aria-current={i === current ? "true" : undefined}
-                        title={turns[i].question}
-                        onClick={() => showTurn(i)}
+                        aria-current={c.id === conversationId ? "true" : undefined}
+                        title={c.title}
+                        onClick={() => openConversation(c.id)}
                       >
-                        {turns[i].question}
+                        {c.title}
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.railDelete}
+                        title="Supprimer la conversation"
+                        onClick={() => deleteConversation(c)}
+                      >
+                        <Trash2 size={14} aria-hidden />
+                        <span className="visually-hidden">Supprimer la conversation « {c.title} »</span>
                       </button>
                     </li>
                   ))}

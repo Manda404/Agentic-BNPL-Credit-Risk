@@ -67,6 +67,9 @@ export type Turn = {
   saved?: boolean; // false: shown, but not kept in the conversation
 };
 
+/** A kept conversation, as the rail lists it. */
+export type ConversationSummary = { id: number; title: string; updated_at: string; turns: number };
+
 export type Portfolio = {
   months: string[];
   applications: number[];

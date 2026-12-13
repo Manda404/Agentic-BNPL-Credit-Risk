@@ -220,9 +220,15 @@ décide. Une colonne centrée de 1 120 px au plus, sur la trame fine de 32 px (t
   seul élément du rail soit marqué actif.
 - « Demandes » ouvre la palette sur « Ouvrir une demande n° … ». Valider pose la question
   « Explique la décision pour la demande n° X ».
-- « Dans cette conversation » liste les questions de la conversation, la dernière en haut
-  (texte tronqué sur une ligne) ; un clic fait défiler jusqu'à cet échange et le sélectionne,
-  sans relancer la question.
+- « Conversations » liste les conversations enregistrées de l'analyste, la dernière active en
+  haut, titrées par leur première question (une ligne, tronquée). Un clic rouvre la conversation
+  là où elle s'était arrêtée (son fil, ses Sources) : la question suivante la continue. Elle
+  porte `aria-current` quand elle est ouverte. La liste se recharge à l'arrivée, après chaque
+  réponse et après une suppression ; si la base ne répond pas, une ligne le dit.
+- La corbeille d'une conversation apparaît au survol, au focus, et sur la conversation ouverte
+  (toujours visible sur un écran tactile). Elle demande confirmation (`confirm`), puis efface la
+  conversation et ses échanges ; `audit_log` garde ses lignes. Supprimer la conversation ouverte
+  ramène à l'accueil.
 
 ### Le fil de la conversation
 
@@ -235,7 +241,8 @@ décide. Une colonne centrée de 1 120 px au plus, sur la trame fine de 32 px (t
   filet `--line-field` quand le fil en compte plusieurs. Les Sources sont les siennes, avec en tête
   « Question n sur N : … ». Chaque réponse numérote ses notes à partir de 1 : la mise en évidence
   chiffre ↔ note ne joue que dans l'échange sélectionné, les Sources et les dialogues.
-- Seule la colonne des réponses défile vers un échange, jamais la page entière.
+- Seule la colonne des réponses défile vers un échange, jamais la page entière. Rouvrir une
+  conversation amène sa dernière réponse.
 - Une réponse que le serveur n'a pas pu enregistrer le dit dans son pied.
 - En pied : le compte (lu côté serveur, inchangé), le thème et la déconnexion.
 

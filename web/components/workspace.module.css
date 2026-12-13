@@ -94,6 +94,18 @@
 }
 .railList button:hover { background: var(--surface-on); color: var(--text); }
 .railList button[aria-current] { background: var(--surface-on); color: var(--text); }
+/* A conversation: open it, or delete it (the bin shows on hover, focus, or the open one). */
+.railItem { display: flex; align-items: center; gap: var(--s-1); }
+.railItem > button:first-child { flex: 1; min-width: 0; }
+.railList .railDelete {
+  flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0;
+  color: var(--text-3); opacity: 0;
+}
+.railItem:hover .railDelete, .railItem:focus-within .railDelete,
+.railItem:has([aria-current]) .railDelete { opacity: 1; }
+.railList .railDelete:hover { color: var(--risk); background: var(--risk-wash); }
+@media (hover: none) { .railList .railDelete { opacity: 1; } }
+.railNote { padding: 0 var(--s-4); font-size: var(--t-xs); line-height: var(--l-xs); color: var(--text-3); }
 .railFoot { display: grid; gap: var(--s-3); padding-top: var(--s-4); border-top: 1px solid var(--line); }
 .railActions { display: flex; gap: var(--s-1); }
 .account { display: flex; align-items: center; gap: var(--s-3); min-width: 0; margin: 0; }

@@ -37,7 +37,7 @@ from bnpl_credit_risk.agent.auth import add_user, sign_in
 from bnpl_credit_risk.agent.figures import figure_sources
 from bnpl_credit_risk.agent.llm import RUN, Answer, Run, StoppedError, now_ms
 from bnpl_credit_risk.agent.orchestrator import ask_orchestrator, tool_outputs
-from bnpl_credit_risk.agent.steps import Step, answer_steps
+from bnpl_credit_risk.agent.steps import CHART_TOOLS, Step, answer_steps
 from bnpl_credit_risk.data_platform.db import SCHEMA, create_db_engine
 from bnpl_credit_risk.settings import ProjectConfig, Settings, get_settings, load_config
 
@@ -71,7 +71,6 @@ DATA_KEYS = (
     "other_contribution",
     "shap_contributions",
 )
-MAX_CHART_VALUES = 20_000  # characters of JSON; a bigger chart keeps only its figure
 SUMMARY_CHARS = 300  # a step's input and output in the trace: customer data, kept short
 # The portfolio tiles: a fixed read-only query, no model. A default is counted only once
 # the loan's outcome is known (observed_at reached).
@@ -175,10 +174,8 @@ def note(number: int, step: Step, output: str) -> dict[str, Any]:
             if isinstance(data.get("notes"), list):
                 remarks = [str(r) for r in data["notes"]]
             drawn = {key: data[key] for key in DATA_KEYS if key in data}
-            if step.tool == "make_chart":
-                chart = {"kind": data["kind"], "values": data["values"]}
-                if len(json.dumps(chart, default=str)) <= MAX_CHART_VALUES:
-                    drawn["chart"] = chart
+            if step.tool in CHART_TOOLS:  # its values are the note's table
+                drawn["chart"] = {key: data.get(key) for key in ("kind", "title", "summary")}
     return {
         "number": number,
         "agent": step.agent,
@@ -213,10 +210,10 @@ def summary(value: Any) -> str:
 
 
 def step_agent(agent: str, tool: str | None) -> str:
-    """Whom a step belongs to: a delegation is its specialist's, a chart is make_chart's."""
+    """Whom a step belongs to: a delegation is its specialist's."""
     if tool and tool.startswith("ask_"):
         return tool.removeprefix("ask_")
-    return "make_chart" if tool == "make_chart" else agent
+    return agent
 
 
 def trace(answer: Answer) -> tuple[list[dict[str, Any]], list[str]]:

@@ -1,9 +1,8 @@
 "use client";
 
 import { motion } from "motion/react";
-import { CircleAlert, FlaskConical, Workflow } from "lucide-react";
+import { ChartColumn, CircleAlert, FlaskConical, Workflow } from "lucide-react";
 import type { Note, Table } from "@/lib/types";
-import { Chart } from "./Chart";
 import { AGENTS, TOOLS, callRanks, places } from "./labels";
 import styles from "./workspace.module.css";
 
@@ -16,12 +15,12 @@ function cell(value: unknown): string {
   return String(value);
 }
 
-function NoteTable({ table }: { table: Table }) {
+export function NoteTable({ table, label }: { table: Table; label?: string }) {
   const shown = table.rows.slice(0, 50);
   return (
     <details className={styles.fold}>
       <summary>
-        Tableau, {count.format(table.total_rows)} ligne{table.total_rows > 1 ? "s" : ""}
+        {label ?? `Tableau, ${count.format(table.total_rows)} ligne${table.total_rows > 1 ? "s" : ""}`}
       </summary>
       <div className={styles.noteTable}>
         <table>
@@ -140,7 +139,11 @@ export default function Notes({ notes, onOpenStep }: { notes: Note[]; onOpenStep
                 ))}
               </ul>
             )}
-            {n.chart && <Chart src={n.chart} label={`Graphique de la note ${n.number}`} />}
+            {n.chart && (
+              <button type="button" className={styles.chartLink} data-note={n.number} data-kind="note">
+                <ChartColumn size={14} aria-hidden /> Voir le graphique dans la réponse
+              </button>
+            )}
             {n.sql && (
               <details className={styles.fold}>
                 <summary>Requête SQL</summary>

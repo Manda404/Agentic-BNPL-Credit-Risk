@@ -17,7 +17,7 @@ const TRACE: TraceStep[] = [
   step("s3", "explain_agent", "ask_explain_agent", 1, 4100, 6900),
   step("s4", "decision_agent", "ask_decision_agent", 1, 6900, 10300),
   step("s5", "orchestrator", null, 2, 10300, 11100),
-  step("s6", "make_chart", "make_chart", 2, 11100, 12300),
+  step("s6", "viz_agent", "ask_viz_agent", 2, 11100, 12300),
   step("s7", "orchestrator", null, 3, 12300, 14000),
 ];
 const END = 14000;

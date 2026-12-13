@@ -23,6 +23,7 @@ import { ask as askAgents, type StepEvent } from "@/lib/ask";
 import type { Note, TraceStep, Turn } from "@/lib/types";
 import Answer from "./Answer";
 import CommandPalette, { type Command } from "./CommandPalette";
+import AnswerCharts from "./AnswerCharts";
 import DecisionCard from "./DecisionCard";
 import Logo from "./Logo";
 import Notes from "./Notes";
@@ -592,6 +593,7 @@ export default function Workspace({ account }: { account: ReactNode }) {
                   </div>
                 )}
                 <Answer markdown={turn.answer} />
+                <AnswerCharts notes={turn.notes} />
                 <footer className={styles.answerFoot}>
                   {turn.unsupported.length === 0 ? (
                     <p className={styles.check}>

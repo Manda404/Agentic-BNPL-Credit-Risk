@@ -4,7 +4,7 @@ export const AGENTS: Record<string, string> = {
   sql_agent: "Agent SQL",
   explain_agent: "Agent explicabilité",
   decision_agent: "Agent décision",
-  make_chart: "Graphiques",
+  viz_agent: "Agent visualisation",
 };
 
 // Figures are written the French way, in the mono face (class "num").
@@ -55,7 +55,9 @@ export const TOOLS: Record<string, string> = {
   segment_analysis: "Analyse par segment",
   simulate_campaign: "Simulation de relance",
   propose_action: "Brouillon de campagne",
-  make_chart: "Graphique",
+  list_results: "Résultats disponibles",
+  plot: "Graphique",
+  make_chart: "Graphique métier",
 };
 
 // The views the agents read, in plain words. A view not listed keeps its technical name.

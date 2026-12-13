@@ -1,6 +1,7 @@
 """Orchestrator: one question, the right specialists, one answer (sprint S13).
 
-The orchestrator has one tool per specialist agent (SQL, explainability, decision).
+The orchestrator has one tool per specialist agent (SQL, explainability, decision,
+visualisation).
 It writes the sub-questions, reads each specialist's answer **and the raw results
 of its tools**, and writes the final answer from those results. Every specialist
 call goes through `run_tool` like any tool: the orchestrator's call and the
@@ -22,7 +23,7 @@ from bnpl_credit_risk.agent.llm import Answer, ask
 from bnpl_credit_risk.agent.prompts import Prompt, load_prompt
 from bnpl_credit_risk.agent.sql_agent import ask_sql_agent
 from bnpl_credit_risk.agent.tools import Tool, ToolResult
-from bnpl_credit_risk.agent.viz_agent import chart_tool
+from bnpl_credit_risk.agent.viz_agent import ask_viz_agent
 from bnpl_credit_risk.data_platform.db import create_db_engine
 from bnpl_credit_risk.settings import ProjectConfig, Settings
 
@@ -41,6 +42,12 @@ SPECIALISTS: dict[str, str] = {
         "reject, manual review) with its economics, the price of a preventive relaunch of "
         "granted loans (needs an uplift and a cost per contact), and saving a relaunch as a "
         "draft campaign for a person to approve."
+    ),
+    "viz_agent": (
+        "Charts, only when the analyst asks for a chart, a graph or a visual analysis: it "
+        "draws the results the other agents already returned (Plotly), at most 3 charts. "
+        "Call it after the agents that fetch the data; say what to show and which results "
+        "(refs) to draw."
     ),
 }
 
@@ -67,23 +74,24 @@ def orchestrator_tools(
     writer: Engine,
     client: Any | None = None,
 ) -> list[Tool]:
-    """One tool per specialist, each running it on the sub-question it is given, and
-    `make_chart`, which draws the specialists' tool results by reference."""
+    """One tool per specialist, each running it on the sub-question it is given. The
+    visualisation agent draws the other specialists' tool results, by reference."""
     common: dict[str, Any] = {
         "user_name": user_name,
         "engine": engine,
         "audit_engine": writer,
         "client": client,
     }
+    store: dict[str, dict[str, Any]] = {}  # what the visualisation agent may draw
+    charts: list[str] = []  # drawn for this question
     runners: dict[str, Callable[[str], Answer]] = {
         "sql_agent": lambda q: ask_sql_agent(q, settings, config, **common),
         "explain_agent": lambda q: ask_explain_agent(q, settings, config, **common),
         "decision_agent": lambda q: ask_decision_agent(
             q, settings, config, writer=writer, **common
         ),
+        "viz_agent": lambda q: ask_viz_agent(q, store, charts, settings, config, **common),
     }
-
-    store: dict[str, dict[str, Any]] = {}  # what make_chart may draw
 
     def delegate(agent: str) -> Callable[..., ToolResult]:
         def run(question: str) -> ToolResult:
@@ -96,7 +104,7 @@ def orchestrator_tools(
                     "output": call["output"],
                     "is_error": call["is_error"],
                 }
-                if not call["is_error"]:
+                if not call["is_error"] and agent != "viz_agent":  # a chart is not drawn again
                     step["ref"] = ref = f"r{len(store) + 1}"
                     data = json.loads(call["output"])["data"]
                     store[ref] = {"agent": agent, "tool": call["tool"], "data": data}
@@ -117,8 +125,7 @@ def orchestrator_tools(
 
         return run
 
-    charts = settings.resolve(settings.artifacts_dir) / "figures" / "agent"
-    return [chart_tool(store, charts)] + [
+    return [
         Tool(
             name=f"ask_{agent}",
             description=f"{description} Give it one precise, self-contained question.",

@@ -94,16 +94,37 @@ def test_no_view_the_agents_read_holds_a_canary_customer_name(loaded, agent) -> 
     assert CANARY_MERCHANT in set(readable["v_portfolio"]["merchant"])
 
 
-def test_a_chart_draws_a_specialists_result_by_reference(
+def test_the_visualisation_agent_draws_a_specialists_result_by_reference(
     loaded, agent, test_settings, config
 ) -> None:
     sql = "SELECT application_id, credit_score FROM v_application_features"
-    chart = {"kind": "pd_distribution", "ref": "r1", "column": "credit_score", "title": "Scores"}
+    histogram = {
+        "kind": "histogram",
+        "ref": "r1",
+        "x": "credit_score",
+        "y": "",
+        "color": "",
+        "group_by": "",
+        "agg": "",
+        "sort": "",
+        "top_n": 0,
+        "nbins": 10,
+        "orientation": "",
+        "barmode": "",
+        "log_x": False,
+        "log_y": False,
+        "labels": {"x": "Score de crédit", "y": "", "color": ""},
+        "title": "Scores",
+        "summary": "La répartition des scores.",
+    }
     client = PlaybackClient(
         reply("tool_use", tool_use("ask_sql_agent", question="Credit scores?")),
         reply("tool_use", tool_use("run_select", sql=sql)),
         reply("end_turn", {"type": "text", "text": "Here they are."}),
-        reply("tool_use", tool_use("make_chart", **chart)),
+        reply("tool_use", tool_use("ask_viz_agent", question="Histogram of r1's scores")),
+        reply("tool_use", tool_use("list_results")),
+        reply("tool_use", tool_use("plot", **histogram)),
+        reply("end_turn", {"type": "text", "text": "One histogram of r1."}),
         reply("end_turn", {"type": "text", "text": "Chart drawn."}),
     )
 
@@ -111,11 +132,23 @@ def test_a_chart_draws_a_specialists_result_by_reference(
         "Chart the credit scores", test_settings, config, "a", agent, loaded, client
     )
 
-    call = answer.tool_calls[-1]
-    assert call["tool"] == "make_chart" and not call["is_error"]
-    drawn = json.loads(call["output"])
+    delegation = answer.tool_calls[-1]
+    assert delegation["tool"] == "ask_viz_agent" and not delegation["is_error"]
+    listed, drawn = (
+        json.loads(step["output"])
+        for step in json.loads(delegation["output"])["data"]["tool_results"]
+    )
+    assert listed["data"]["r1"]["columns"] == {"application_id": "number", "credit_score": "number"}
     assert drawn["source"] == "r1: run_select of sql_agent"
-    assert sum(b["rows"] for b in drawn["data"]["values"]["bins"]) == 200  # every row
+    assert drawn["data"]["columns"] == ["from", "to", "rows"]
+    assert sum(row[2] for row in drawn["data"]["rows"]) == 200  # every row, in 10 bins
+    assert len(drawn["data"]["rows"]) == 10
+    assert delegation["run"]["cost_usd"] is not None  # its cost, as for every agent
+    with loaded.connect() as connection:
+        agents = connection.execute(
+            text(f"SELECT agent, tool FROM {SCHEMA}.audit_log ORDER BY event_id")
+        ).all()
+    assert ("viz_agent", "plot") in [tuple(a) for a in agents]
 
 
 def test_the_web_backend_signs_in_answers_with_notes_and_logs_the_user(

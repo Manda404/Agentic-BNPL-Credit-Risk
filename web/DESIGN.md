@@ -260,7 +260,7 @@ l'ordre :
 
 **a. Frise d'exécution (compacte)**
 - Une rangée horizontale, avec une étape par **appel d'agent ou d'outil de premier niveau**
-  (délégations de l'orchestrateur, et `make_chart`), puis « Rédaction » (le dernier tour de
+  (délégations de l'orchestrateur), puis « Rédaction » (le dernier tour de
   l'orchestrateur).
 - Chaque étape porte l'icône de l'agent, son nom, son état et sa durée en mono (« 3,4 s »).
 - Les états :
@@ -324,7 +324,19 @@ L'indice pour une soumission vide est conservé.
   - l'agent, l'outil (mono), la source et la version du modèle ;
   - **« Étape n »**, un lien qui ouvre le déroulé détaillé sur l'étape qui l'a produite
     (`note.step`) ;
-  - en replis : SQL, Tableau, Paramètres, Graphique.
+  - en replis : SQL, Tableau, Paramètres ;
+  - pour un graphique, le lien « Voir le graphique dans la réponse ».
+- **Graphiques de l'agent visualisation**, sous le texte de la réponse, en grand (420 px de
+  haut) : le titre au-dessus (il passe à la ligne), le graphique Plotly interactif (survol,
+  zoom, téléchargement), le résumé écrit par l'agent, le repli « Voir les valeurs » (le
+  tableau des valeurs dessinées) et le lien « Note n » vers sa source.
+- Les graphiques suivent le thème : un template Plotly bâti sur les jetons (police de
+  l'interface, séries `--blue`, `--threshold`, `--text-3`, `--link`, grilles `--line`, fonds
+  transparents), recalculé quand le thème change. Seules les barres SHAP gardent leurs
+  couleurs de sens (rouge vers le défaut, vert à l'opposé).
+- Plotly est chargé en import dynamique, seulement quand un graphique s'affiche, dans sa
+  version « cartesian » (barres, histogrammes, courbes, nuages, boîtes) : 1,39 Mo, 467 Ko
+  compressé, contre 4,8 Mo et 1,48 Mo pour la version complète.
 - La note active a un bord `--accent` et le fond `--note-on`.
 - Les bandeaux simulé (`--threshold`) et erreur (`--risk`) sont conservés.
 
@@ -336,8 +348,8 @@ Il contient :
 
 **1. Graphe du flux**, en SVG fait main :
 - **Cinq nœuds réels** : Orchestrateur, Agent SQL, Agent explicabilité, Agent décision,
-  Graphiques. Un nœud jamais appelé reste en pointillés `--text-3`, avec « non appelé ».
-  Graphiques (`make_chart`) est toujours en pointillés : c'est un outil, pas un agent.
+  Agent visualisation. Un nœud jamais appelé reste en pointillés `--text-3`, avec « non
+  appelé ».
   Sous chaque nœud appelé, son état : « en cours » ou « ✓ terminé ». L'orchestrateur est
   « en cours » tant qu'une étape tourne, puisqu'il attend les agents.
 - Le lien vers un agent au travail porte un pointillé qui défile (arrêté en mouvement réduit).
@@ -348,8 +360,8 @@ Il contient :
   montre jamais de faux parallélisme.
 - Le nœud actif (en cours, ou sélectionné) a un bord `--accent`, un fond `--note-on` et un
   halo qui pulse en direct.
-- La disposition est fixe : l'orchestrateur à gauche, les spécialistes en colonne à droite, le
-  graphique en bas. Elle ne dépend d'aucun algorithme de placement.
+- La disposition est fixe : l'orchestrateur à gauche, les quatre spécialistes en colonne à
+  droite. Elle ne dépend d'aucun algorithme de placement.
 
 **2. Chronologie en cascade** :
 - un axe de temps en secondes (mono), avec une ligne par étape, y compris les appels internes
@@ -413,7 +425,7 @@ Ce sont des ajouts uniquement. `/api/ask` reste compatible.
 type TraceStep = {
   id: string;            // "s1", "s1.3"…
   parent: string | null; // délégation parente
-  agent: "orchestrator" | "sql_agent" | "explain_agent" | "decision_agent" | "make_chart";
+  agent: "orchestrator" | "sql_agent" | "explain_agent" | "decision_agent" | "viz_agent";
   tool: string | null;   // outil appelé, null pour un tour de rédaction
   turn: number;          // tour de la boucle qui l'a demandé
   started_ms: number; ended_ms: number | null;
@@ -529,7 +541,7 @@ Je n'en ajouterais une que si le nombre d'agents devenait variable et grand, ce 
 cas.
 
 Les mini-courbes, la jauge, la cascade et les densités sont aussi en SVG simple, sans
-bibliothèque de graphiques.
+bibliothèque de graphiques. Seuls les graphiques de l'agent visualisation utilisent Plotly.
 
 ### Vérifications prévues
 

@@ -12,6 +12,8 @@ import pandas as pd
 
 from bnpl_credit_risk.agent.llm import Answer
 
+CHART_TOOLS = ("plot", "make_chart")  # the visualisation agent's drawing tools
+
 
 @dataclass
 class Step:
@@ -24,10 +26,10 @@ class Step:
     table: pd.DataFrame | None = None
     chart: str | None = None  # Plotly figure (JSON) path
     error: str | None = None
-    ref: str | None = None  # what make_chart calls this result
+    ref: str | None = None  # what the visualisation agent calls this result
 
 
-def _table(data: Any) -> pd.DataFrame | None:
+def table_of(data: Any) -> pd.DataFrame | None:
     if isinstance(data, dict) and {"columns", "rows"} <= data.keys():
         return pd.DataFrame(data["rows"], columns=data["columns"])
     if isinstance(data, dict) and isinstance(data.get("figures"), list):
@@ -49,8 +51,8 @@ def _step(agent: str, tool: str, arguments: dict[str, Any], output: str, failed:
         source=result.get("source"),
         model_version=result.get("model_version"),
         sql=result.get("sql"),
-        table=_table(data),
-        chart=data.get("path") if tool == "make_chart" else None,
+        table=table_of(data),
+        chart=data.get("path") if tool in CHART_TOOLS else None,
     )
 
 

@@ -106,8 +106,10 @@ def ask(
     config: ProjectConfig,
     audit_engine: Engine | None = None,
     client: Any | None = None,
+    max_turns: int = MAX_TURNS,
 ) -> Answer:
-    """Let the agent answer `question`, calling its tools as often as it needs."""
+    """Let the agent answer `question`, calling its tools as often as it needs, in at
+    most `max_turns` model calls."""
     key = settings.anthropic_api_key
     if client is None:
         client = anthropic.Anthropic(api_key=key.get_secret_value() if key else None)
@@ -159,7 +161,7 @@ def ask(
 
     root = mlflow.start_span(name=agent, span_type="AGENT") if mlflow else nullcontext()
     with root as trace:
-        for turn_number in range(1, MAX_TURNS + 1):
+        for turn_number in range(1, max_turns + 1):
             step = begin(None, turn_number)
             asked = now_ms()
             response = _call_model(client, prompt, tools, messages, mlflow)
@@ -221,7 +223,7 @@ def ask(
                 )
             messages.append({"role": "user", "content": results})
         else:
-            raise RuntimeError(f"Agent {agent} did not answer within {MAX_TURNS} model calls")
+            raise RuntimeError(f"Agent {agent} did not answer within {max_turns} model calls")
 
         text = "".join(block.text for block in response.content if block.type == "text")
         if trace is not None:

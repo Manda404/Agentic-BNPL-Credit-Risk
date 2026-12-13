@@ -378,6 +378,16 @@
 .chart { margin: 0; display: grid; gap: var(--s-2); }
 .chart figcaption { font-size: var(--t-sm); line-height: var(--l-sm); font-weight: 600; color: var(--text); text-wrap: pretty; }
 .noteChart { display: block; width: 100%; height: 300px; border: 1px solid var(--line); border-radius: var(--r-field); background: var(--surface); }
+.noteChart[data-size="large"] { height: 420px; }
+.answerCharts { display: grid; gap: var(--s-6); }
+.answerChart { display: grid; gap: var(--s-3); }
+.answerChart .chart figcaption { font-size: var(--t-md); line-height: var(--l-md); }
+.chartSummary { max-width: 72ch; color: var(--text-soft); }
+.chartActions { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--s-3); }
+.chartActions .fold { flex: 1 1 320px; min-width: 0; }
+.chartNote, .chartLink { display: inline-flex; align-items: center; gap: var(--s-2); padding: 0; border: 0; background: none; color: var(--link); font: inherit; font-size: var(--t-sm); line-height: var(--l-sm); font-weight: 600; cursor: pointer; }
+.chartNote:hover, .chartLink:hover { text-decoration: underline; }
+.chartLink { justify-self: start; }
 .fold summary { width: fit-content; font-size: var(--t-sm); line-height: var(--l-sm); font-weight: 600; color: var(--link); cursor: pointer; }
 .fold[open] summary { margin-bottom: var(--s-2); }
 .code { margin: 0; max-height: 240px; overflow: auto; padding: var(--s-3); border: 1px solid var(--line); border-radius: var(--r-field); background: var(--code-bg); font-size: var(--t-xs); line-height: var(--l-xs); white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -427,9 +437,8 @@
 .bracket .edgeLabel { fill: var(--threshold); }
 .node rect { fill: var(--surface); stroke: var(--line-deco); stroke-width: 1.5; stroke-dasharray: 4 3; }
 .node[data-called] rect { stroke: var(--line-field); stroke-dasharray: none; }
-.node[data-tool] rect { stroke-dasharray: 4 3; }
 .graph[data-layout="top"] .nodeLabel { font-size: 14px; }
-.graph[data-layout="top"] .nodeNote { font-size: 12px; } /* make_chart is a tool, not an agent */
+.graph[data-layout="top"] .nodeNote { font-size: 12px; }
 .node[data-state="ok"] .nodeNote, .node[data-state="running"] .nodeNote { fill: var(--accent); }
 .node[data-state="error"] .nodeNote { fill: var(--risk); }
 /* The selected agent's link in accent; the link to an agent at work carries a flow. */

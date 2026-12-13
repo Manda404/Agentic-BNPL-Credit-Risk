@@ -5,20 +5,20 @@ import styles from "./workspace.module.css";
 type Box = { x: number; y: number; w: number; h: number };
 type Layout = "side" | "top";
 
-// The five real agents, at fixed places. Hand-made SVG (DESIGN.md).
-// side: the orchestrator on the left, the specialists in a column on the right, the chart
-// tool under the orchestrator (the detailed view).
+// The five agents, at fixed places. Hand-made SVG (DESIGN.md).
+// side: the orchestrator on the left, the four specialists in a column on the right (the
+// detailed view).
 // top: the orchestrator above, the four it calls in a row (the sign-in demo).
 const LAYOUTS: Record<Layout, { width: number; height: number; nodes: Record<Agent, Box> }> = {
   side: {
     width: 560,
     height: 262,
     nodes: {
-      orchestrator: { x: 16, y: 98, w: 168, h: 56 },
-      make_chart: { x: 16, y: 206, w: 168, h: 44 },
+      orchestrator: { x: 16, y: 103, w: 168, h: 56 },
       sql_agent: { x: 356, y: 14, w: 176, h: 44 },
-      explain_agent: { x: 356, y: 104, w: 176, h: 44 },
-      decision_agent: { x: 356, y: 194, w: 176, h: 44 },
+      explain_agent: { x: 356, y: 76, w: 176, h: 44 },
+      decision_agent: { x: 356, y: 138, w: 176, h: 44 },
+      viz_agent: { x: 356, y: 200, w: 176, h: 44 },
     },
   },
   top: {
@@ -29,13 +29,17 @@ const LAYOUTS: Record<Layout, { width: number; height: number; nodes: Record<Age
       sql_agent: { x: 4, y: 142, w: 124, h: 54 },
       explain_agent: { x: 140, y: 142, w: 124, h: 54 },
       decision_agent: { x: 276, y: 142, w: 124, h: 54 },
-      make_chart: { x: 412, y: 142, w: 124, h: 54 },
+      viz_agent: { x: 412, y: 142, w: 124, h: 54 },
     },
   },
 };
 // In the narrow top row, the short names (the sign-in demo).
-const SHORT: Partial<Record<Agent, string>> = { explain_agent: "Explicabilité", decision_agent: "Décision" };
-const CALLED: Agent[] = ["sql_agent", "explain_agent", "decision_agent", "make_chart"];
+const SHORT: Partial<Record<Agent, string>> = {
+  explain_agent: "Explicabilité",
+  decision_agent: "Décision",
+  viz_agent: "Visualisation",
+};
+const CALLED: Agent[] = ["sql_agent", "explain_agent", "decision_agent", "viz_agent"];
 
 /** Delegations asked in the same orchestrator turn: shown side by side, but they ran
  * one after the other (the backend runs tool calls in sequence). */
@@ -87,12 +91,6 @@ export default function FlowGraph({
       return {
         d: `M${x1},${y1} C${x1},${y1 + 44} ${x2},${n.y - 44} ${x2},${n.y - 4}`,
         label: { x: x2 + 8, y: n.y - 14, anchor: "start" as const },
-      };
-    }
-    if (agent === "make_chart") {
-      return {
-        d: `M${o.x + 60},${o.y + o.h} L${n.x + 60},${n.y - 4}`,
-        label: { x: o.x + 72, y: (o.y + o.h + n.y) / 2 + 4, anchor: "start" as const },
       };
     }
     const y = n.y + n.h / 2;
@@ -165,9 +163,8 @@ export default function FlowGraph({
       {(Object.keys(nodes) as Agent[]).map((agent) => {
         const n = nodes[agent];
         const state = stateOf(agent, top);
-        const tool = agent === "make_chart";
         // The orchestrator is always there; its note only says when it is working or done.
-        const note = agent === "orchestrator" && state === "waiting" ? null : tool && state === "waiting" ? "outil, non appelé" : NOTE[state];
+        const note = agent === "orchestrator" && state === "waiting" ? null : NOTE[state];
         const x = centered ? n.x + n.w / 2 : n.x + 14;
         const cy = n.y + n.h / 2;
         return (
@@ -176,7 +173,6 @@ export default function FlowGraph({
             className={styles.node}
             data-called={state !== "waiting" || agent === "orchestrator" || undefined}
             data-state={state}
-            data-tool={tool || undefined}
             data-active={active === agent || undefined}
           >
             <rect x={n.x} y={n.y} width={n.w} height={n.h} rx={10} />

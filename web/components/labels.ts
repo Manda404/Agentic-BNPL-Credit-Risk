@@ -98,7 +98,12 @@ export const EXAMPLES = [
   },
   {
     question:
-      "Analyse les clients 120 à 340 et dis-moi ce qu’on gagne à les relancer, à 2 $ par contact, avec l’uplift estimé par le modèle.",
-    hint: "Gain attendu d’une relance, avec groupe témoin",
+      "Compare les demandes 55, 77, 79 et 161 : leur probabilité de défaut, leur classe de risque et ce qui les distingue, avec un graphique.",
+    hint: "Comparaison de 4 demandes, avec graphique",
+  },
+  {
+    question:
+      "Sur les demandes 1 à 1088 du portefeuille, soit 100 demandes notées : combien sont à risque, combien pourrait-on toucher par une relance à 2 $ par contact, avec l’uplift estimé par le modèle, et combien gagnerait-on ? Ajoute un graphique.",
+    hint: "Analyse de 100 demandes et gain d’une relance",
   },
 ];

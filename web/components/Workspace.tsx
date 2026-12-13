@@ -123,12 +123,13 @@ function applyStep(steps: TraceStep[], event: StepEvent): TraceStep[] {
   return steps.map((s) => (s.id === event.id ? { ...s, ended_ms: event.ended_ms, status: event.status } : s));
 }
 
-/** The notes that feed the decision card and the waterfall, when the answer has them. */
+/** The notes that feed the decision card and the waterfall, when the answer has them.
+ * The values must be numbers: a column dictionary also has pd and threshold keys. */
 function decisionNote(notes: Note[]) {
-  const scored = notes.filter((n) => n.data?.pd !== undefined && n.data?.threshold !== undefined);
+  const scored = notes.filter((n) => typeof n.data?.pd === "number" && typeof n.data?.threshold === "number");
   return scored.find((n) => n.data?.recommended_action) ?? scored[0];
 }
-const shapNote = (notes: Note[]) => notes.find((n) => n.data?.base_value !== undefined && n.data?.shap_contributions?.length);
+const shapNote = (notes: Note[]) => notes.find((n) => typeof n.data?.base_value === "number" && Array.isArray(n.data?.shap_contributions) && n.data.shap_contributions.length);
 
 export default function Workspace({ account }: { account: ReactNode }) {
   const router = useRouter();

@@ -44,7 +44,20 @@ from bnpl_credit_risk.settings import ProjectConfig, Settings, get_settings, loa
 SESSION_HOURS = 12
 CHART_NAME = re.compile(r"^[\w.-]+\.json$")
 # Dates and model versions (2026-12-08_222133) are identifiers: no note call inside them.
-IDENTIFIER = re.compile(r"\d{4}-\d{2}-\d{2}(?:[_T][\d:]+)?")
+# Dates, times and model versions: one unit each, never split into figures.
+TIME = r"\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?"
+_ = "[ \u00a0\u202f]?"  # an optional (no-break) space
+MONTHS = (
+    "janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre|"
+    "january|february|march|april|may|june|july|august|september|october|november|december"
+)
+IDENTIFIER = re.compile(
+    rf"\d{{4}}-\d{{2}}-\d{{2}}(?:_\d+|[T ]{TIME}(?:Z|[+-]\d{{2}}:?\d{{2}})?)?"  # 2026-12-08_222133
+    r"|\d{1,2}/\d{1,2}/\d{2,4}"  # 08/12/2026
+    rf"|(?<![\d:]){TIME}(?![\d:])"  # 21:22:11
+    rf"|\b\d{{1,2}}(?:er)? (?i:{MONTHS})(?: \d{{4}})?\b"  # 8 décembre 2026
+    rf"|\b\d{{1,2}}{_}h{_}\d{{2}}(?:{_}min)?(?:{_}\d{{2}}{_}s)?\b"  # 21 h 22 min 11 s
+)
 MAX_TABLE_ROWS = 200  # shown under a note; the agent itself reads at most this many
 # What the app draws from a tool's result (decision card, SHAP waterfall, chart values).
 DATA_KEYS = (
@@ -128,11 +141,15 @@ def annotate(text: str, outputs: list[str], question: str) -> tuple[str, list[st
     """The answer's markdown with each figure linked to its note, and the figures no
     tool gave. A figure the question gave stays plain."""
     unsupported = []
-    identifiers = [m.span() for m in IDENTIFIER.finditer(text)]
-    for start, end, source in reversed(figure_sources(text, outputs, question)):
+    found = figure_sources(text, outputs, question)
+    spans = []
+    for a, b in (m.span() for m in IDENTIFIER.finditer(text)):
+        inside = [f for f in found if a <= f[0] and f[1] <= b]
+        found = [f for f in found if f not in inside]
+        if any(source is None for *_, source in inside):
+            spans.append((a, b, None))  # flagged once, whole; else shown plain
+    for start, end, source in sorted(spans + found, reverse=True):
         figure = text[start:end]
-        if source is not None and any(a <= start and end <= b for a, b in identifiers):
-            continue  # sourced, but part of an identifier
         if source is None:
             unsupported.append(figure)
             text = f"{text[:start]}[{figure}](#unsupported){text[end:]}"

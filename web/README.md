@@ -1,9 +1,36 @@
-# Interface web du copilote crédit
+# Radar crédit : l'espace de travail des agents
+
+L'interface où l'analyste crédit pose ses questions aux agents IA (orchestrateur,
+agents SQL, explicabilité, décision et visualisation). Architecture complète :
+[README principal](../README.md#the-agentic-platform).
+
+**Ce que l'analyste y trouve**
+
+- Une page de connexion, avec création de compte.
+- Les **conversations** dans la barre de gauche : chaque réponse est enregistrée
+  dans PostgreSQL, et on peut rouvrir, continuer ou supprimer une conversation.
+  L'orchestrateur se souvient des 5 derniers échanges (D37).
+- Les **étapes des agents en direct** pendant qu'ils travaillent, puis leur
+  chronologie (durée, coût) pour chaque réponse.
+- Les **notes de source** : chaque chiffre de la réponse renvoie à l'appel d'outil
+  qui l'a produit (requête SQL, tableau, version du modèle). Un chiffre sans
+  source est signalé en rouge.
+- Les **graphiques interactifs** (Plotly) de l'agent visualisation, sous la réponse.
+- Les indicateurs du portefeuille en haut de page, un thème clair et un thème
+  sombre.
+
+**Comment c'est relié**
 
 Next.js 16 (App Router, TypeScript). Le navigateur ne parle qu'à Next.js ; les routes
 `app/api/*` relaient au backend Python des agents (`src/bnpl_credit_risk/agent/web_api.py`)
-avec le jeton de session gardé dans un cookie httpOnly. Décision : D34 dans
-`docs/agent/decisions.md`.
+avec le jeton de session gardé dans un cookie httpOnly. Décisions : D34 à D37 dans
+`docs/agent/decisions.md`. Règles visuelles : [DESIGN.md](DESIGN.md).
+
+| Dossier | Contenu |
+|---|---|
+| `app/` | Pages (`/` espace de travail, `/login`) et routes `app/api/*` qui relaient au backend |
+| `components/` | Espace de travail, réponse et notes, graphiques, étapes des agents |
+| `lib/` | Appels au backend, session, types partagés |
 
 ## Lancer
 

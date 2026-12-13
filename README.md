@@ -1,12 +1,91 @@
 <h1 align="center">BNPL Credit Risk</h1>
 
-**Helping Buy Now, Pay Later teams assess repayment risk at checkout and balance credit losses with access to installment payments.**
+**An agentic AI platform for Buy Now, Pay Later credit risk: credit analysts ask questions in plain language, a team of AI agents answers from the database and the approved model, and every figure in the answer cites the tool call it came from.**
 
 [![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.12-blue)](pyproject.toml)
-[![Poetry](https://img.shields.io/badge/Dependencies-Poetry-blue)](poetry.lock)
+[![Claude](https://img.shields.io/badge/Agents-Claude%20Haiku%205.5-D4A27F)](src/bnpl_credit_risk/agent/)
+[![Next.js](https://img.shields.io/badge/Workspace-Next.js%2016-black)](web/)
+[![PostgreSQL](https://img.shields.io/badge/Data-PostgreSQL-336791)](src/bnpl_credit_risk/data_platform/)
 [![FastAPI](https://img.shields.io/badge/Serving-FastAPI-009688)](src/bnpl_credit_risk/api/)
 [![MLflow](https://img.shields.io/badge/Tracking-MLflow-0194E2)](src/bnpl_credit_risk/tracking/)
 [![CI](https://github.com/Manda404/BNPL-Credit-Risk/actions/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml)
+
+## The agentic platform
+
+The project has two layers. Underneath, a **credit-risk model** estimates the probability that a BNPL application defaults (notebooks 00 to 09, described from [Business problem](#business-problem) on). On top of it, an **agentic AI platform** lets a credit analyst who is not a data scientist use that model, the portfolio database and the business-value tools by asking questions in French, in a web workspace called **Radar crédit**.
+
+| Agent | What it does | Its tools |
+|---|---|---|
+| **Orchestrator** | Reads the question, delegates to the right specialists, writes the final answer from their results | `ask_sql_agent`, `ask_explain_agent`, `ask_decision_agent`, `ask_viz_agent` |
+| **SQL agent** | Answers exploration questions with read-only queries on the portfolio | `list_tables`, `describe_table`, `run_select` |
+| **Explainability agent** | Says why the model gives a score: SHAP reasons checked against a second method (occlusion), and what drives risk across the portfolio | `explain_application`, `global_drivers` |
+| **Decision agent** | Scores an application, analyses a segment, simulates a reminder campaign and puts a figure on it, then proposes a **draft** campaign | `score_application`, `segment_analysis`, `simulate_campaign`, `propose_action` |
+| **Visualisation agent** | Draws interactive Plotly charts, only from what the other agents returned | `list_results`, `plot`, `make_chart` |
+
+All agents run on Claude Haiku 5.5 through the `anthropic` SDK, with a tool loop written in [agent/llm.py](src/bnpl_credit_risk/agent/llm.py) (no agent framework). Each agent has its own versioned prompt in [agent/prompts/](src/bnpl_credit_risk/agent/prompts/).
+
+### Internal architecture
+
+```mermaid
+flowchart TB
+    analyst(["Credit analyst"]) --> web["Radar crédit workspace<br/>Next.js, web/"]
+    web -- "signed session cookie" --> backend["Agent backend<br/>FastAPI, agent/web_api.py, port 8001"]
+    backend --> orch{{"Orchestrator agent"}}
+    backend <--> conv[("conversation,<br/>conversation_turn")]
+
+    orch -- "ask_sql_agent" --> sqla["SQL agent"]
+    orch -- "ask_explain_agent" --> expa["Explainability agent"]
+    orch -- "ask_decision_agent" --> deca["Decision agent"]
+    orch -- "ask_viz_agent" --> viza["Visualisation agent"]
+
+    sqla -- "SELECT only,<br/>agent_readonly role" --> views[("PostgreSQL views<br/>no raw personal data")]
+    expa --> expl["SHAP + occlusion<br/>explanation table"]
+    deca --> pred["Approved model (Predictor),<br/>business value, uplift model"]
+    deca -- "propose_action:<br/>draft only" --> camp[("campaign")]
+    viza -. "draws by reference r1, r2…<br/>never reads the database" .-> results["Results returned<br/>by the other agents"]
+
+    human(["Analyst: make campaign-approve"]) -- "human approval" --> camp
+
+    orch --> check["Figure check<br/>agent/figures.py"]
+    check --> backend
+    sqla & expa & deca & viza --> audit[("audit_log:<br/>every tool call")]
+```
+
+### How an answer is built
+
+1. The analyst types a question in the workspace. Next.js relays it to the agent backend, with the last five exchanges of the conversation as memory.
+2. The orchestrator delegates to one or more specialists. Each specialist calls its tools; every tool call is written to `audit_log` and traced in MLflow (tokens, latency, cost, prompt version). The workspace shows each step live.
+3. Each specialist returns its answer **and the raw outputs of its tools**. The orchestrator writes the final answer from them; agents never compute a figure themselves.
+4. The figure check ([agent/figures.py](src/bnpl_credit_risk/agent/figures.py)) links every number of the answer to the tool output it came from. Sourced figures get a numbered note (source, model version, SQL query, table, chart); a figure without a source stays flagged in red.
+5. The answer is saved in its conversation, which the analyst can reopen, continue or delete later.
+
+### Guardrails
+
+- **Agents propose, humans decide.** The only write an agent can make is a draft campaign. Approval is a human command (`make campaign-approve ID= BY=`) that refuses agent names, and 10% of targets are kept as a control group to measure the real effect.
+- **The barrier is the database, not the prompt.** SQL runs with a read-only role, in a read-only transaction, 5-second timeout, 200 rows at most, on views without raw personal data.
+- **No leakage.** Scoring reads only what is known at checkout; post-origination signals live in a separate table the model never sees.
+- **Age and country are never proposed as levers**; their effect is audited in the generated [model card](docs/model_card.md).
+- **Evaluated, not assumed.** 20 reference questions for the SQL agent and 10 end-to-end scenarios (all safety scenarios must pass), run locally with `BNPL_RUN_AGENT_EVAL=1`; a 4-scenario sample runs in CI.
+
+### Try it
+
+You need PostgreSQL in Docker, Node.js, an `ANTHROPIC_API_KEY` in `.env` (copy [.env.example](.env.example)) and a model published by notebooks 00 to 06 (see [Get started](#get-started)):
+
+```bash
+make db-up db-migrate db-load db-score db-explain   # database, scores and explanations
+make web-install                                    # once: front-end dependencies
+make web-api-dev                                    # terminal 1: agents, port 8001
+make web                                            # terminal 2: http://localhost:3000
+```
+
+Create an account on the sign-in page, then ask for example:
+
+- « Donne-moi les informations du client amelia.walker.00102@example.com. »
+- « Est-ce que la demande 106 est à risque, avec quelle probabilité, et pourquoi ? »
+- « Analyse les clients 120 à 340 et dis-moi ce qu'on gagne à les relancer, à 2 $ par contact. »
+- « Montre-moi le taux de défaut par pays dans un graphique. »
+
+`make help` lists every command. Database design: [docs/agent/base_de_donnees.md](docs/agent/base_de_donnees.md); every design decision, with its reason: [docs/agent/decisions.md](docs/agent/decisions.md).
 
 ## Business problem
 
@@ -46,9 +125,18 @@ The threshold published by notebook 06 maximizes **F1**, a statistical balance b
 
 ## What this project delivers
 
+**Agentic platform**
+
+- **Five Claude agents**: an orchestrator and four specialists (SQL, explainability, decision, visualisation), each with its own prompt, tools and guardrails. See [The agentic platform](#the-agentic-platform).
+- **The Radar crédit workspace** (Next.js): sign-in, conversations kept in PostgreSQL that you can reopen and delete, live agent steps, numbered source notes for every figure, interactive charts.
+- **An operational PostgreSQL database** of 21 tables (customers with synthetic identities, applications, outcomes, predictions, SHAP explanations, campaigns, audit log, conversations), managed with Alembic migrations and read by the agents through masked views. Schema: [docs/agent/base_de_donnees.md](docs/agent/base_de_donnees.md).
+- **Human-approved campaigns** with a control group, a simulated uplift model (notebook 10), model monitoring by monthly cohort and a generated model card with a fairness audit.
+
+**Model pipeline**
+
 The implementation connects this business question to a reproducible model-development and serving workflow:
 
-- **Ten notebooks**, from data discovery to business value, batch scoring and real-time HTTP tests.
+- **Twelve notebooks**, from data discovery to business value, batch scoring, real-time HTTP tests, uplift modeling and selection bias.
 - **Statistical feature selection** saved to [configs/selected_features.yaml](configs/selected_features.yaml), the feature contract every trainer reads.
 - **One trainer class per model** (`CatBoostTrainer`, `XGBoostTrainer`, `LightGBMTrainer`) with shared stratified folds, out-of-fold evaluation and MLflow tracking, ranked by `ModelComparison`.
 - **A test-set contract** checked before the final evaluation: features, categories, value bounds, target and chronology.
@@ -60,11 +148,12 @@ The implementation connects this business question to a reproducible model-devel
 
 ## Contents
 
+- [The agentic platform](#the-agentic-platform)
 - [Business problem](#business-problem)
 - [Understanding the risk decision](#understanding-the-risk-decision)
 - [Get started](#get-started)
 - [Notebook workflow](#notebook-workflow)
-- [Architecture](#architecture)
+- [Model pipeline architecture](#model-pipeline-architecture)
 - [Data and leakage controls](#data-and-leakage-controls)
 - [Published model snapshot](#published-model-snapshot)
 - [Business value](#business-value)
@@ -121,10 +210,12 @@ The notebooks call reusable Python classes from `src/bnpl_credit_risk/`. Model l
 | [07 — Business value](notebooks/machine_learning/07_business_value.ipynb) | Replay a lending campaign on the test period: decide with probabilities only, compare the forecast P&L with real outcomes, then simulate other policies, risk and yearly model ROI | Profit, risk and ROI analysis |
 | [08 — Batch inference](notebooks/machine_learning/08_batch_inference.ipynb) | Score the labeled test partition | `data/output/submission.csv` with 11 columns |
 | [09 — Real-time inference](notebooks/machine_learning/09_realtime_inference.ipynb) | Check the environment, launch the API and test HTTP requests | Two accepted requests, two validation errors and API/batch parity checks |
+| [10 — Uplift modeling](notebooks/machine_learning/10_uplift_modeling.ipynb) | Learn who responds to a reminder, on a **simulated** effect written into the data, and check the model finds it back | Uplift model used by the decision agent |
+| [11 — Selection bias](notebooks/machine_learning/11_reject_inference.ipynb) | Measure what a model retrained only on granted loans loses, under a **simulated** past policy | Selection-bias section of the model card |
 
 Notebook 09 starts a local server with `poetry run bnpl-api`, supplies a temporary API key and includes a shutdown cell. Run it step by step; stop any existing server on port 8000 before launching another one.
 
-## Architecture
+## Model pipeline architecture
 
 ```mermaid
 flowchart TD
@@ -344,21 +435,27 @@ poetry run python -m mypy src
 MPLBACKEND=Agg poetry run python -m pytest
 ```
 
-Tests cover data contracts, leakage controls, feature selection, the per-model trainers and their comparison, the test-set contract, business value formulas, batch scoring, API authentication, Pydantic errors, concurrency limits, lifecycle handling, API prediction parity and detailed CSV exports. The latest local run passed **156 tests** with 65% coverage; the CI fails below 60%.
+Tests cover data contracts, leakage controls, feature selection, the per-model trainers and their comparison, the test-set contract, business value formulas, batch scoring, API authentication, Pydantic errors, concurrency limits, lifecycle handling, API prediction parity and detailed CSV exports, and on the agentic side the database roles and migrations, every agent tool, the figure check, the visualisation agent, the web backend, sessions and conversations (agent replies are replayed, so no API call is made). The latest local run passed **364 tests** (4 skipped: they call the Claude API); the CI fails below 60% coverage.
+
+The front-end has its own checks, in `web/`: `npm run lint && npx tsc --noEmit && npm run build`.
 
 `httpx2` is included in development dependencies for Starlette's `TestClient`; `httpx` is the HTTP client used by the live notebook requests. After updating dependencies, restart an already running notebook kernel.
 
-The [CI workflow](.github/workflows/ci.yml) runs on every pull request and push to `main`: dependency lock check, Ruff lint and format check, mypy on the whole package, the test suite with a minimum coverage, then the API Docker build. Run the same checks locally with `make ci` before pushing.
+The [CI workflow](.github/workflows/ci.yml) runs on every pull request and push to `main`: dependency lock check, Ruff lint and format check, mypy on the whole package, the test suite against a PostgreSQL service with a minimum coverage, a 4-scenario agent evaluation when the `ANTHROPIC_API_KEY` secret exists, the web front-end checks, then the API Docker build. Run the same checks locally with `make ci` before pushing.
 
 ## Project structure
 
 ```text
-configs/                         Versioned data, model and pipeline configuration
+configs/                         Versioned data, model, pipeline and semantic-layer configuration
 notebooks/
-├── machine_learning/            Model workflow: 00 through 09
-└── agents/                      One folder per agent: sql_agent/, explainability_agent/, decision_agent/, monitoring/
+├── machine_learning/            Model workflow: 00 through 11
+└── agents/                      sql_agent/, explainability_agent/, decision_agent/, orchestrator/, monitoring/
 src/bnpl_credit_risk/
-├── agent/                       Agents: tool interface, audit log, versioned prompts, Claude client
+├── agent/                       Orchestrator and the four specialist agents, Claude tool loop, versioned prompts,
+│                                figure check, audit log, web backend, sessions and conversations
+├── data_platform/               PostgreSQL models, ingestion, synthetic data, scoring, explanations,
+│                                analytics, campaigns, monitoring, schema diagram
+├── explain/                     SHAP explainer
 ├── api/                         FastAPI app, schemas, service and middleware
 ├── data/                        Loading, cleaning, validation, splitting and drift
 ├── features/                    Feature engineering, statistical selection and leakage controls
@@ -371,18 +468,26 @@ src/bnpl_credit_risk/
 └── cli.py                       bnpl-risk predict-batch
 artifacts/models/                Local versioned artifacts and latest.json
 data/                            Raw, intermediate, prepared and output datasets
+web/                             Radar crédit workspace (Next.js 16, TypeScript)
+migrations/                      Alembic migrations of the PostgreSQL schema
 tests/                           Unit and integration tests
-docs/                            Data contract, batch inference and API guides
+docs/                            Data contract, batch inference, API guides, model card
+└── agent/                       Agentic platform: design, database, decisions
 Dockerfile.api                   API container image
 docker-compose.api.yml           API runtime configuration
 .github/                         CI quality gate and manual batch scoring
-Makefile                         make ci, test, lint, serve-api
+Makefile                         Every command; make help lists them
 ```
 
 ## Further documentation
 
 | Guide | Focus |
 |---|---|
+| [Agentic platform design](docs/agent/README.md) | Why a team of agents, the tools, guardrails and evaluation, in French |
+| [Design decisions](docs/agent/decisions.md) | Every decision (D1 to D37) with its reason, in French |
+| [Operational database](docs/agent/base_de_donnees.md) | Tables, links, roles and schema diagram, in French |
+| [Web workspace](web/README.md) | Running and checking the Next.js front-end, in French |
+| [Model card](docs/model_card.md) | Performance and fairness audit of the published model |
 | [API walkthrough](README_API.md) | Classes, functions and the complete request lifecycle, in French |
 | [API operations](docs/realtime_api.md) | Configuration, endpoints, monitoring and rollback |
 | [Batch inference](docs/inference.md) | Input/output contracts and orchestration |

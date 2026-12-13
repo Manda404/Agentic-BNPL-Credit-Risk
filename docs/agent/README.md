@@ -1,13 +1,48 @@
-# Copilote crédit BNPL : agent, données et décisions
+# Radar crédit : la plateforme d'IA agentique du risque BNPL
 
-> Statut : **maturation**. Aucune ligne de code n'est écrite pour cette partie.
-> Ce document décrit l'idée, les choix proposés et les questions encore ouvertes.
-> Branche : `feature/data-platform-agents`.
+> Statut : **construite**, sur `main`. Les sections 1 à 5
+> gardent la réflexion de départ, qui explique les choix. Ce qui a été construit
+> est décrit juste en dessous et en section 6 ; quand la construction a choisi
+> autrement que la proposition, la décision est dans [decisions.md](decisions.md).
 >
 > Pour aller plus loin : [pistes-de-maturite.md](pistes-de-maturite.md)
 > (boucle de feedback, uplift, biais de sélection, conformité, couche sémantique…).
 >
 > Plan de construction en sprints : [plan_de_construction.ipynb](plan_de_construction.ipynb).
+
+## Ce qui est construit, en bref
+
+Un analyste crédit pose une question en français dans l'espace de travail web
+**Radar crédit**. Un **orchestrateur** confie la question à un ou plusieurs
+**agents spécialisés**, qui appellent leurs outils sur la base PostgreSQL et le
+modèle approuvé. La réponse finale ne cite que des chiffres renvoyés par ces
+outils, chacun avec une note de source.
+
+| Agent | Rôle | Outils | Décisions |
+|---|---|---|---|
+| **Orchestrateur** | Comprend la question, délègue, rédige la réponse à partir des résultats des spécialistes | `ask_sql_agent`, `ask_explain_agent`, `ask_decision_agent`, `ask_viz_agent` | D24, D28 |
+| **Agent SQL** | Questions d'exploration, en lecture seule sur 4 vues masquées | `list_tables`, `describe_table`, `run_select` | D18, D26 |
+| **Agent explicabilité** | Pourquoi ce score : SHAP confronté à l'occlusion, moteurs du risque sur le portefeuille | `explain_application`, `global_drivers` | D20, D27 |
+| **Agent décision** | Score, analyse de segment, simulation de relance chiffrée, brouillon de campagne | `score_application`, `segment_analysis`, `simulate_campaign`, `propose_action` | D21, D27, D30, D31 |
+| **Agent visualisation** | Graphiques Plotly interactifs, dessinés seulement à partir des résultats des autres agents | `list_results`, `plot`, `make_chart` | D29, D35, D36 |
+
+Tous les agents utilisent Claude Haiku 5.5 (`claude-haiku-5-5`) par le SDK
+`anthropic`, avec une boucle d'outils écrite dans `agent/llm.py`, sans framework
+d'agents (D25). Le schéma de l'architecture interne est dans le
+[README principal](../../README.md#internal-architecture).
+
+**Ce qui a changé par rapport à la proposition ci-dessous**
+
+- L'**agent SQL** existe : il écrit du SQL, mais la barrière est la base
+  (rôle en lecture seule, transaction en lecture seule, 5 s, 200 lignes, vues
+  sans données personnelles brutes). Les outils typés restent obligatoires pour
+  un score, une explication ou une décision.
+- La deuxième méthode d'explication est l'**occlusion**, pas LIME (D27).
+- L'**agent visualisation** n'exécute aucun code généré : il choisit une
+  fonction Plotly Express et des paramètres en liste blanche (D36).
+- L'interface est une application **Next.js** (D34), avec conversations
+  enregistrées et mémoire des 5 derniers échanges (D37). Le serveur MCP reste
+  une évolution possible.
 
 ## 1. L'idée de départ
 
@@ -67,7 +102,7 @@ scientist**, et de passer de « une probabilité » à « une décision chiffré
 - pas d'historique par client. Le schéma l'autorise (un client peut avoir
   plusieurs demandes), mais les données de départ n'en ont qu'une par client.
 
-## 4. La plateforme de données (cette branche)
+## 4. La plateforme de données
 
 ### 4.1 Rôle des jeux de données
 
@@ -342,33 +377,41 @@ avec un prompt et un jeu d'outils différents, appelé par l'orchestrateur. Pas
 besoin de 5 services séparés. On ne les sépare que si le besoin apparaît
 (coût, latence, permissions différentes).
 
-## 6. Architecture cible (dans ce même projet)
+## 6. Architecture construite
 
 ```text
-                ┌──────────────── Interface ───────────────┐
-                │ Chat web Next.js + notes de source        │
-                └────────────────────┬─────────────────────┘
-                                     │
-                         ┌───────────▼───────────┐
-                         │  Agent (LLM + outils) │──► audit_log
-                         └───────────┬───────────┘
-            ┌────────────────┬───────┴───────┬──────────────────┐
-            ▼                ▼               ▼                  ▼
-     Accès données      Scoring          Explicabilité     Valeur métier
-     (vues SQL)         (Predictor)      (SHAP, contref.)  (business_value)
-            │                │
-            ▼                ▼
-       PostgreSQL       artifacts/models (version approuvée)
+   Analyste ──► Radar crédit (Next.js, web/) ──► backend des agents (FastAPI, port 8001)
+                                                        │            │
+                                                        │            └──► conversation, conversation_turn
+                                                 ┌──────▼───────┐
+                                                 │ Orchestrateur│──► contrôle des chiffres (figures.py)
+                                                 └─┬───┬───┬───┬┘
+                         ┌─────────────────────────┘   │   │   └─────────────────────┐
+                         ▼                             ▼   ▼                         ▼
+                   Agent SQL              Agent explicabilité  Agent décision   Agent visualisation
+                         │                             │         │                   │
+             vues PostgreSQL masquées      SHAP + occlusion   Predictor,         résultats des autres
+             (agent_readonly, SELECT)      (table explanation) business_value,   agents (r1, r2…),
+                                                               uplift, brouillon  jamais la base
+                                                               de campagne
+                         └──────── chaque appel d'outil ──────► audit_log + trace MLflow
 ```
 
-Organisation du code proposée :
+Une campagne en brouillon ne devient réelle qu'après `make campaign-approve
+ID= BY=` : un nom humain obligatoire, un nom d'agent refusé (D30).
+
+Organisation du code :
 
 ```text
 src/bnpl_credit_risk/
-├── data_platform/   # schéma, ingestion, identité synthétique, contrôles qualité
-├── explain/         # SHAP local et global, motifs lisibles, contrefactuels
-└── agent/           # orchestrateur et agents (sql, visualisation, explicabilité,
-                     # décision), définitions d'outils, garde-fous
+├── data_platform/   # schéma SQLAlchemy, ingestion, identité synthétique, scoring,
+│                    # explications, analyses, campagnes, surveillance, schéma en image
+├── explain/         # explicateur SHAP
+└── agent/           # orchestrateur, agents sql / explain / decision / viz, boucle
+                     # Claude (llm.py), prompts versionnés, contrôle des chiffres,
+                     # journal, backend web, sessions, conversations
+web/                 # espace de travail Radar crédit (Next.js 16)
+migrations/          # migrations Alembic 0001 à 0005
 ```
 
 Une bonne évolution : exposer les outils comme un **serveur MCP**. N'importe
@@ -411,19 +454,27 @@ Par agent :
 
 ## 9. Feuille de route
 
+Toutes les phases sont livrées. Le détail sprint par sprint est dans
+[plan_de_construction.ipynb](plan_de_construction.ipynb).
+
 | Phase | Contenu | Livrable vérifiable |
 |---|---|---|
 | **0. Maturation** | Ce document, décisions sur les questions ouvertes | Document validé |
-| **1. Plateforme de données** (cette branche) | PostgreSQL, schéma, migrations, ingestion du dataset fourni (clé `user_id`), identité synthétique (emails, noms…), tables de référence et synthétiques pour les jointures, contrôles qualité | `make db-up && make db-load` + tests d'ingestion |
+| **1. Plateforme de données** | PostgreSQL, schéma, migrations, ingestion du dataset fourni (clé `user_id`), identité synthétique (emails, noms…), tables de référence et synthétiques pour les jointures, contrôles qualité | `make db-up && make db-load` + tests d'ingestion |
 | **2. Services sans LLM** | `score_application`, `explain_prediction`, `segment_analysis`, `simulate_campaign` en Python pur | Tests unitaires, résultats identiques au notebook 07 |
 | **3. Agents** | Orchestrateur + agents SQL, explicabilité, décision ; règles, `audit_log` | Jeu de questions de référence qui passe, par agent |
 | **4. Dashboards et campagnes** | Agent visualisation (gabarits puis code en bac à sable), brouillons de campagne, validation humaine | Démo de bout en bout |
 | **5. Interface** | Chat + graphiques, authentification | Démo utilisateur |
+| **6. Conversations** | Conversations enregistrées, rouvertes, continuées, supprimées ; mémoire des 5 derniers échanges | Fil de conversation dans Radar crédit (D37) |
 
 L'ordre compte : les phases 1 et 2 sont utiles même sans agent, et l'agent ne
 vaut que ce que valent ses outils.
 
-## 10. Questions ouvertes (à trancher avant la phase 1)
+## 10. Questions de départ (toutes tranchées)
+
+Réponses : utilisateur (D23), base PostgreSQL (D1), chargement (D17), interface
+(D32 puis D34), équité (D33), relance (D21, D31), agents (D24), visualisation
+(D29 puis D36).
 
 1. **Qui est l'utilisateur ?** Analyste risque, recouvrement ou commercial ? Ça
    change les outils prioritaires et ce que « relancer » veut dire.

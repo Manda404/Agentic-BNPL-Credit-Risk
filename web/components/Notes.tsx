@@ -1,21 +1,17 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { motion } from "motion/react";
 import { CircleAlert, FlaskConical } from "lucide-react";
 import type { Note, Table } from "@/lib/types";
 import { AGENTS, TOOLS } from "./labels";
 import styles from "./workspace.module.css";
 
-type Props = {
-  notes: Note[];
-  activeNote: number | null;
-  revealNote: number | null;
-  onNote: (note: number | null) => void;
-};
+const number = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 4 });
+const count = new Intl.NumberFormat("fr-FR");
 
 function cell(value: unknown): string {
   if (value === null || value === undefined) return "—";
-  if (typeof value === "number") return value.toLocaleString("fr-FR", { maximumFractionDigits: 4 });
+  if (typeof value === "number") return number.format(value);
   return String(value);
 }
 
@@ -24,14 +20,16 @@ function NoteTable({ table }: { table: Table }) {
   return (
     <details className={styles.fold}>
       <summary>
-        Tableau · {table.total_rows.toLocaleString("fr-FR")} ligne{table.total_rows > 1 ? "s" : ""}
+        Tableau, {count.format(table.total_rows)} ligne{table.total_rows > 1 ? "s" : ""}
       </summary>
       <div className={styles.noteTable}>
         <table>
           <thead>
             <tr>
               {table.columns.map((c) => (
-                <th key={c} scope="col">{c}</th>
+                <th key={c} scope="col" translate="no">
+                  {c}
+                </th>
               ))}
             </tr>
           </thead>
@@ -39,62 +37,65 @@ function NoteTable({ table }: { table: Table }) {
             {shown.map((row, i) => (
               <tr key={i}>
                 {row.map((v, j) => (
-                  <td key={j} data-number={typeof v === "number" || undefined}>{cell(v)}</td>
+                  <td key={j} data-number={typeof v === "number" || undefined}>
+                    {cell(v)}
+                  </td>
                 ))}
               </tr>
             ))}
           </tbody>
         </table>
         {table.rows.length > shown.length && (
-          <p className={styles.more}>{shown.length} premières lignes affichées.</p>
+          <p className={styles.more}>Les {shown.length} premières lignes sont affichées.</p>
         )}
       </div>
     </details>
   );
 }
 
-/** One numbered note per tool call, with the same furniture in the same place. */
-export default function Notes({ notes, activeNote, revealNote, onNote }: Props) {
-  const refs = useRef<Record<number, HTMLElement | null>>({});
-
-  useEffect(() => {
-    if (revealNote !== null) refs.current[revealNote]?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [revealNote]);
-
+/** One numbered note per tool call. Hover and focus are handled by the shell (data-note). */
+export default function Notes({ notes }: { notes: Note[] }) {
   if (notes.length === 0) {
-    return <p className={styles.notesEmpty}>Aucun outil n&apos;a été appelé pour cette réponse.</p>;
+    return <p className={styles.notesEmpty}>Aucun outil n’a été appelé pour cette réponse.</p>;
   }
-
   return (
     <ol className={styles.notes}>
-      {notes.map((n) => (
-        <li
+      {notes.map((n, i) => (
+        <motion.li
           key={n.number}
           id={`note-${n.number}`}
-          ref={(el) => {
-            refs.current[n.number] = el;
-          }}
           className={styles.note}
-          data-active={activeNote === n.number || undefined}
+          data-note={n.number}
           data-error={n.error ? true : undefined}
-          onMouseEnter={() => onNote(n.number)}
-          onMouseLeave={() => onNote(null)}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.2, delay: 0.06 + i * 0.03 }}
         >
-          <span className={styles.noteNumber}>{n.number}</span>
+          <button
+            type="button"
+            className={styles.noteCall}
+            data-note={n.number}
+            data-kind="note"
+            aria-label={`Note ${n.number} : montrer ses chiffres dans la réponse`}
+          >
+            {n.number}
+          </button>
           <div className={styles.noteBody}>
-            <p className={styles.noteTitle}>
-              {AGENTS[n.agent] ?? n.agent} · {TOOLS[n.tool] ?? n.tool}
-            </p>
-            {(n.source || n.model_version) && (
-              <p className={styles.noteMeta}>
+            <p className={styles.noteAgent}>{AGENTS[n.agent] ?? n.agent}</p>
+            <p className={styles.noteTool}>{TOOLS[n.tool] ?? n.tool}</p>
+            {n.source && (
+              <p className={styles.noteMeta} translate="no">
                 {n.source}
-                {n.source && n.model_version && " · "}
-                {n.model_version && <>modèle {n.model_version}</>}
+              </p>
+            )}
+            {n.model_version && (
+              <p className={styles.noteMeta}>
+                Modèle <span translate="no">{n.model_version}</span>
               </p>
             )}
             {n.error && (
               <p className={styles.noteError}>
-                <CircleAlert size={14} aria-hidden /> Échec de l&apos;appel : {n.error}
+                <CircleAlert size={14} aria-hidden /> L’appel a échoué : {n.error}
               </p>
             )}
             {n.simulated && (
@@ -110,24 +111,35 @@ export default function Notes({ notes, activeNote, revealNote, onNote }: Props) 
               </ul>
             )}
             {n.chart && (
-              // eslint-disable-next-line @next/next/no-img-element -- served by our own route, already sized
-              <img className={styles.noteChart} src={n.chart} alt={`Graphique de la note ${n.number}`} />
+              // eslint-disable-next-line @next/next/no-img-element -- PNG proxied by our own route (8 × 4,5 in)
+              <img
+                className={styles.noteChart}
+                src={n.chart}
+                width={800}
+                height={450}
+                loading="lazy"
+                alt={`Graphique de la note ${n.number}`}
+              />
             )}
             {n.sql && (
               <details className={styles.fold}>
                 <summary>Requête SQL</summary>
-                <pre className={styles.sql}>{n.sql}</pre>
+                <pre className={styles.code} translate="no">
+                  {n.sql}
+                </pre>
               </details>
             )}
             {n.table && <NoteTable table={n.table} />}
             {Object.keys(n.arguments).length > 0 && !n.sql && (
               <details className={styles.fold}>
-                <summary>Paramètres de l&apos;appel</summary>
-                <pre className={styles.sql}>{JSON.stringify(n.arguments, null, 2)}</pre>
+                <summary>Paramètres de l’appel</summary>
+                <pre className={styles.code} translate="no">
+                  {JSON.stringify(n.arguments, null, 2)}
+                </pre>
               </details>
             )}
           </div>
-        </li>
+        </motion.li>
       ))}
     </ol>
   );

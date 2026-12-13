@@ -1,66 +1,57 @@
-"use client";
-
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { TriangleAlert } from "lucide-react";
 import styles from "./workspace.module.css";
 
-type Props = {
-  markdown: string;
-  activeNote: number | null;
-  onNote: (note: number | null, reveal?: boolean) => void;
+// Module-level and prop-free: hovering a figure never re-renders the answer. The highlight
+// is a data attribute on the workspace shell (see Workspace), matched in CSS.
+const COMPONENTS: Components = {
+  a({ href, children }) {
+    const call = href?.match(/^#note-(\d+)$/);
+    if (call) {
+      const n = call[1];
+      return (
+        <button type="button" className={styles.figure} data-note={n} data-kind="figure">
+          {children}
+          <span className={styles.pastille} aria-hidden>
+            {n}
+          </span>
+          <span className="visually-hidden">, source : note {n}</span>
+        </button>
+      );
+    }
+    if (href === "#unsupported") {
+      return (
+        <mark className={styles.unsupportedFigure}>
+          {children}
+          <TriangleAlert size={12} aria-hidden />
+          <span className="visually-hidden"> (chiffre sans source)</span>
+        </mark>
+      );
+    }
+    return (
+      <a href={href} target="_blank" rel="noreferrer">
+        {children}
+      </a>
+    );
+  },
+  table({ children }) {
+    return (
+      <div className={styles.tableWrap}>
+        <table>{children}</table>
+      </div>
+    );
+  },
+  code({ children }) {
+    return <code translate="no">{children}</code>;
+  },
 };
 
-/** The answer, each sourced figure followed by its note call. */
-export default function Answer({ markdown, activeNote, onNote }: Props) {
-  const components: Components = {
-    a({ href, children }) {
-      const call = href?.match(/^#note-(\d+)$/);
-      if (call) {
-        const number = Number(call[1]);
-        return (
-          <button
-            type="button"
-            className={styles.figure}
-            data-active={activeNote === number || undefined}
-            aria-label={`${String(children)}, source : note ${number}`}
-            onMouseEnter={() => onNote(number)}
-            onMouseLeave={() => onNote(null)}
-            onFocus={() => onNote(number)}
-            onBlur={() => onNote(null)}
-            onClick={() => onNote(number, true)}
-          >
-            {children}
-            <sup aria-hidden>{number}</sup>
-          </button>
-        );
-      }
-      if (href === "#unsupported") {
-        return (
-          <mark className={styles.unsupportedFigure} title="Aucun outil ne donne ce chiffre">
-            {children}
-            <TriangleAlert size={12} aria-label="sans source" />
-          </mark>
-        );
-      }
-      return (
-        <a href={href} target="_blank" rel="noreferrer">
-          {children}
-        </a>
-      );
-    },
-    table({ children }) {
-      return (
-        <div className={styles.tableWrap}>
-          <table>{children}</table>
-        </div>
-      );
-    },
-  };
-
+/** The answer's markdown, each sourced figure followed by its note call. */
+export default function Answer({ markdown }: { markdown: string }) {
   return (
     <div className={styles.prose}>
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={COMPONENTS}>
         {markdown}
       </ReactMarkdown>
     </div>

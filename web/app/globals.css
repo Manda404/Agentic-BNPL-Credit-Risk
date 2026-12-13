@@ -1,66 +1,125 @@
-/* Statistical bulletin: navy ink, white paper, sourced figures. */
+/* Direction A « Registre » : see web/DESIGN.md. Light by default, dark set by
+   data-theme on <html> (inline script in layout.tsx: stored choice, else the system). */
 :root {
-  --ink: #14284b;          /* rail, headings, primary action */
-  --ink-2: #22396a;        /* rail selection */
-  --ink-3: #2a4170;        /* rail rules */
-  --rail-text: #d5ddea;
-  --rail-muted: #a9b6cb;   /* 4.9:1 on --ink */
-  --paper: #fbfbf8;        /* answer ground */
-  --notes: #f3f4ef;        /* notes column */
-  --text: #1b2333;
-  --muted: #545e72;        /* 6.3:1 on paper */
-  --rule: #dcdfe5;
-  --rule-strong: #14284b;
-  --note: #1f6f76;         /* note calls, data series: 5.6:1 on paper */
-  --note-soft: #e3f0f0;
-  --sim: #8a5a12;          /* simulated or assumed values */
-  --sim-soft: #fbf1df;
-  --alarm: #b42318;        /* figure without a source */
-  --alarm-soft: #fdecea;
-  --ok: #1f6b57;
-  --ok-soft: #e7f3ef;
-  --radius: 6px;
-  --rail-w: 232px;
-  --notes-w: 420px;
-  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  color-scheme: light;
+  --bg: #f5f7f8;
+  --surface: #ffffff;
+  --surface-2: #eef1f3;
+  --line: #d8dee4;
+  --line-strong: #b8c1cc;
+  --text: #15202e;
+  --text-2: #566172;
+  --ink: #1b3a66;
+  --ink-hover: #244b82;
+  --on-ink: #ffffff;
+  --note: #0b6b60;
+  --note-line: rgb(11 107 96 / 0.45);
+  --note-wash: #e2f1ee;
+  --alarm: #b42318;
+  --alarm-wash: #fcebe9;
+  --sim: #8a5a00;
+  --sim-wash: #fbf1dc;
+  --skeleton: #e6eaee;
+  --code-bg: #f1f3f5;
+  --shadow-1: 0 1px 2px rgb(21 32 46 / 0.06);
+  --shadow-2: 0 12px 32px rgb(21 32 46 / 0.14);
+
+  --font-text: var(--font-sans), system-ui, sans-serif;
+  --font-display: var(--font-serif), Georgia, serif;
+  --font-code: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --t-xs: 12px; --l-xs: 16px;
+  --t-sm: 13px; --l-sm: 20px;
+  --t-md: 15px; --l-md: 24px;
+  --t-lg: 17px; --l-lg: 26px;
+  --t-xl: 24px; --l-xl: 32px;
+  --t-2xl: 32px; --l-2xl: 38px;
+
+  --s-1: 2px; --s-2: 4px; --s-3: 8px; --s-4: 12px; --s-5: 16px;
+  --s-6: 24px; --s-7: 32px; --s-8: 48px; --s-9: 64px;
+  --r-1: 3px; --r-2: 6px; --r-3: 10px;
+
+  --fast: 150ms;
+  --base: 200ms;
+  --slow: 220ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Dark is its own palette, not an inversion: elevation by surface, never by shadow. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0f151d;
+  --surface: #151d27;
+  --surface-2: #1b2430;
+  --line: #2a3543;
+  --line-strong: #3b4858;
+  --text: #e4e9ef;
+  --text-2: #9ba6b5;
+  --ink: #8db0e6;
+  --ink-hover: #a8c3ee;
+  --on-ink: #0f151d;
+  --note: #55c2b1;
+  --note-line: rgb(85 194 177 / 0.5);
+  --note-wash: #16332f;
+  --alarm: #f2786d;
+  --alarm-wash: #3a1c1a;
+  --sim: #e2b45c;
+  --sim-wash: #342813;
+  --skeleton: #222c39;
+  --code-bg: #1f2935;
+  --shadow-1: none;
+  --shadow-2: 0 0 0 1px var(--line), 0 16px 40px rgb(0 0 0 / 0.45);
 }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
 body {
-  font-family: var(--font-sans), system-ui, sans-serif;
-  font-size: 15px;
-  line-height: 1.55;
+  font-family: var(--font-text);
+  font-size: var(--t-md);
+  line-height: var(--l-md);
   color: var(--text);
-  background: var(--paper);
-  font-variant-numeric: tabular-nums;
+  background: var(--bg);
+  font-variant-numeric: tabular-nums lining-nums;
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
 }
 h1, h2, h3, p { margin: 0; }
+h1, h2, h3 { text-wrap: balance; }
+p, li { text-wrap: pretty; }
 button, input, textarea { font: inherit; color: inherit; }
-button { cursor: pointer; }
+button { cursor: pointer; touch-action: manipulation; }
 button:disabled { cursor: not-allowed; }
-::selection { background: #cfe5e6; color: var(--ink); }
-textarea, input { caret-color: var(--note); }
-:focus-visible { outline: 2px solid var(--note); outline-offset: 2px; border-radius: 3px; }
-a { color: var(--note); text-underline-offset: 3px; }
-code, pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12.5px; }
-* { scrollbar-width: thin; scrollbar-color: #c3c8d2 transparent; }
-
-/* Small structural labels: weight and case carry rank, not size. */
-.label {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
+::selection { background: var(--note-wash); color: var(--text); }
+textarea, input { caret-color: var(--ink); }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: var(--r-1); }
+a { color: var(--ink); text-underline-offset: 3px; }
+code, pre { font-family: var(--font-code); font-size: var(--t-sm); }
+* { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+@media (pointer: fine) { html { overscroll-behavior: none; } }
 
 .visually-hidden {
   position: absolute; width: 1px; height: 1px; overflow: hidden;
-  clip: rect(0 0 0 0); white-space: nowrap;
+  clip-path: inset(50%); white-space: nowrap;
 }
 
+.skip-link {
+  position: fixed; top: var(--s-3); left: var(--s-3); z-index: 100;
+  padding: var(--s-3) var(--s-5); border-radius: var(--r-2);
+  background: var(--ink); color: var(--on-ink); font-weight: 600; text-decoration: none;
+  transform: translateY(-200%);
+}
+.skip-link:focus-visible { transform: none; }
+
+/* Theme toggle: show the icon of the theme you would switch to. */
+:root[data-theme="dark"] .theme-icon-dark,
+:root:not([data-theme="dark"]) .theme-icon-light { display: none; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes breathe { 50% { opacity: 0.55; } }
+
 @media (prefers-reduced-motion: reduce) {
-  * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+  *, *::before, *::after {
+    transition-duration: 0ms !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
 }

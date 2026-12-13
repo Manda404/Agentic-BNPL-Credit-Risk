@@ -339,3 +339,62 @@ def test_a_live_question_stops_at_its_next_step_once_abandoned(
         assert late.requests == []
     finally:
         RUN.reset(token)
+
+
+def test_each_reply_is_kept_in_its_conversation_and_only_its_owner_sees_it(
+    loaded, agent, test_settings, config, tmp_path, monkeypatch
+) -> None:
+    settings = test_settings.model_copy(
+        update={
+            "app_users_file": str(tmp_path / "users"),
+            "web_secret_file": str(tmp_path / "secret"),
+        }
+    )
+    client = PlaybackClient(*sql_playback().replies, *sql_playback().replies)
+    monkeypatch.setattr(
+        web_api, "create_db_engine", lambda readonly=False: agent if readonly else loaded
+    )
+    http = TestClient(web_api.create_web_app(settings, config, client))
+    alice = {
+        "Authorization": "Bearer "
+        + http.post("/api/users", json={"name": "alice", "password": "x" * 12}).json()["token"]
+    }
+    bob = {
+        "Authorization": "Bearer "
+        + http.post("/api/users", json={"name": "bob", "password": "x" * 12}).json()["token"]
+    }
+    assert http.get("/api/conversations").status_code == 401
+
+    first = http.post("/api/ask", json={"question": "How many applications?"}, headers=alice)
+    first = first.json()
+    assert first["saved"] is True and isinstance(first["conversation_id"], int)
+    kept = first["conversation_id"]
+    second = http.post(
+        "/api/ask", json={"question": "And now?", "conversation_id": kept}, headers=alice
+    ).json()
+    assert (second["conversation_id"], second["saved"]) == (kept, True)
+
+    (listed,) = http.get("/api/conversations", headers=alice).json()
+    assert (listed["id"], listed["title"], listed["turns"]) == (kept, "How many applications?", 2)
+    opened = http.get(f"/api/conversations/{kept}", headers=alice).json()
+    assert [t["question"] for t in opened["turns"]] == ["How many applications?", "And now?"]
+    assert opened["turns"][0]["answer"] == first["answer"]  # the reply as the app showed it
+
+    # Bob sees nothing of it, and cannot continue it: refused before any model call.
+    assert http.get("/api/conversations", headers=bob).json() == []
+    assert http.get(f"/api/conversations/{kept}", headers=bob).status_code == 404
+    continued = {"question": "x", "conversation_id": kept}
+    assert http.post("/api/ask", json=continued, headers=bob).status_code == 404
+    assert http.post("/api/ask/stream", json=continued, headers=bob).status_code == 404
+    assert http.delete(f"/api/conversations/{kept}", headers=bob).status_code == 404
+
+    with loaded.connect() as connection:
+        logged = connection.execute(text(f"SELECT count(*) FROM {SCHEMA}.audit_log")).scalar_one()
+    assert http.delete(f"/api/conversations/{kept}", headers=alice).status_code == 204
+    assert http.get(f"/api/conversations/{kept}", headers=alice).status_code == 404
+    assert http.get("/api/conversations", headers=alice).json() == []
+    with loaded.connect() as connection:  # the audit trail stays
+        assert (
+            connection.execute(text(f"SELECT count(*) FROM {SCHEMA}.audit_log")).scalar_one()
+            == logged
+        )

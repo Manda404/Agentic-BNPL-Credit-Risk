@@ -18,6 +18,7 @@ import base64
 import hashlib
 import hmac
 import json
+import logging
 import math
 import queue
 import re
@@ -33,6 +34,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from bnpl_credit_risk.agent import conversations
 from bnpl_credit_risk.agent.auth import add_user, sign_in
 from bnpl_credit_risk.agent.figures import figure_sources
 from bnpl_credit_risk.agent.llm import RUN, Answer, Run, StoppedError, now_ms
@@ -89,6 +91,9 @@ LIMIT 12
 """
 STREAM_SECONDS = 240  # a live question is stopped past this (the Next route allows 300)
 PING_SECONDS = 15  # a comment line keeps idle proxies from closing the stream
+NO_CONVERSATION = "Conversation introuvable : elle a peut-être été supprimée."
+NO_HISTORY = "Les conversations ne sont pas disponibles : la base ne répond pas."
+log = logging.getLogger(__name__)
 NO_PORTFOLIO = "Le portefeuille n'est pas chargé : lancez make db-load puis make db-score."
 
 
@@ -99,6 +104,7 @@ class Credentials(BaseModel):
 
 class Question(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
+    conversation_id: int | None = None  # None: a new conversation
 
 
 # --------------------------------------------------------------------------- #
@@ -406,9 +412,20 @@ def create_web_app(
     def me(user: Annotated[str, Depends(current_user)]) -> dict[str, str]:
         return {"user": user}
 
-    def answer(question: str, user: str) -> dict[str, Any]:
+    def check_owner(question: Question, user: str) -> None:
+        """Before any model call: the conversation continued is the user's."""
+        if question.conversation_id is None:
+            return
+        try:
+            owned = conversations.owns(engine("writer"), user, question.conversation_id)
+        except SQLAlchemyError as exc:
+            raise HTTPException(503, NO_HISTORY) from exc
+        if not owned:
+            raise HTTPException(404, NO_CONVERSATION)
+
+    def answer(question: Question, user: str) -> dict[str, Any]:
         result = ask_orchestrator(
-            question,
+            question.question,
             settings,
             config,
             user,
@@ -416,12 +433,21 @@ def create_web_app(
             writer=engine("writer"),
             client=client,
         )
-        return turn(question, result)
+        reply = turn(question.question, result)
+        try:  # the answer is shown even when it cannot be kept
+            kept = conversations.save_turn(
+                engine("writer"), user, question.conversation_id, question.question, reply
+            )
+        except (SQLAlchemyError, LookupError):
+            log.exception("reply not saved in conversation %s", question.conversation_id)
+            return {**reply, "conversation_id": question.conversation_id, "saved": False}
+        return {**reply, "conversation_id": kept, "saved": True}
 
     @app.post("/api/ask")
     def ask(question: Question, user: Annotated[str, Depends(current_user)]) -> dict[str, Any]:
+        check_owner(question, user)
         try:
-            return answer(question.question, user)
+            return answer(question, user)
         except Exception as exc:  # shown to the analyst, who may rephrase
             raise HTTPException(502, f"Les agents n'ont pas pu répondre : {exc}") from exc
 
@@ -432,13 +458,14 @@ def create_web_app(
         """The same answer, with each step sent as it starts and ends (server-sent
         events: step_started, step_ended, then answer or error). The work stops at its
         next step when the browser leaves or after STREAM_SECONDS."""
+        check_owner(question, user)
         events: queue.Queue[dict[str, Any] | None] = queue.Queue()
         run = Run(on_event=events.put, deadline_ms=now_ms() + STREAM_SECONDS * 1000)
 
         def work() -> None:
             RUN.set(run)  # this thread only: the specialists' steps are sent too
             try:
-                events.put({"event": "answer", **answer(question.question, user)})
+                events.put({"event": "answer", **answer(question, user)})
             except StoppedError as exc:
                 events.put({"event": "error", "detail": str(exc)})
             except Exception as exc:
@@ -471,6 +498,36 @@ def create_web_app(
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
         )
+
+    @app.get("/api/conversations")
+    def list_conversations(user: Annotated[str, Depends(current_user)]) -> list[dict[str, Any]]:
+        try:
+            return conversations.list_conversations(engine("writer"), user)
+        except SQLAlchemyError as exc:
+            raise HTTPException(503, NO_HISTORY) from exc
+
+    @app.get("/api/conversations/{conversation_id}")
+    def read_conversation(
+        conversation_id: int, user: Annotated[str, Depends(current_user)]
+    ) -> dict[str, Any]:
+        try:
+            found = conversations.read_conversation(engine("writer"), user, conversation_id)
+        except SQLAlchemyError as exc:
+            raise HTTPException(503, NO_HISTORY) from exc
+        if found is None:
+            raise HTTPException(404, NO_CONVERSATION)
+        return found
+
+    @app.delete("/api/conversations/{conversation_id}", status_code=204)
+    def delete_conversation(
+        conversation_id: int, user: Annotated[str, Depends(current_user)]
+    ) -> None:
+        try:
+            deleted = conversations.delete_conversation(engine("writer"), user, conversation_id)
+        except SQLAlchemyError as exc:
+            raise HTTPException(503, NO_HISTORY) from exc
+        if not deleted:
+            raise HTTPException(404, NO_CONVERSATION)
 
     @app.get("/api/portfolio")
     def portfolio(user: Annotated[str, Depends(current_user)]) -> dict[str, Any]:

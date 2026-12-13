@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Public_Sans, Source_Serif_4 } from "next/font/google";
+import { JetBrains_Mono, Public_Sans, Source_Serif_4 } from "next/font/google";
 import "./globals.css";
 
 const sans = Public_Sans({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
@@ -9,6 +9,7 @@ const serif = Source_Serif_4({
   axes: ["opsz"],
   display: "swap",
 });
+const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono", display: "swap" });
 
 export const metadata: Metadata = {
   title: "Copilote crédit BNPL",
@@ -16,25 +17,21 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f5f7f8" },
-    { media: "(prefers-color-scheme: dark)", color: "#0f151d" },
-  ],
+  themeColor: "#0b1016",
 };
 
-// Before first paint: the stored theme (else the system's) and the stored panel layout,
-// so nothing flashes. The system theme is followed live until the analyst picks one.
+// Before first paint: the stored theme (dark by default) and the stored panel layout,
+// so nothing flashes.
 const BOOT = `(function(){try{
-var d=document.documentElement,m=matchMedia("(prefers-color-scheme: dark)");
-function t(){d.dataset.theme=localStorage.getItem("theme")||(m.matches?"dark":"light")}
-t();m.addEventListener("change",t);
+var d=document.documentElement;
+d.dataset.theme=localStorage.getItem("theme")||"dark";
 var r=localStorage.getItem("rail"),s=localStorage.getItem("sources"),w=localStorage.getItem("sourcesWidth");
 if(r)d.dataset.rail=r;if(s)d.dataset.sources=s;if(w)d.style.setProperty("--src-user-w",w+"px");
 }catch(e){}})()`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="fr" className={`${sans.variable} ${serif.variable}`} suppressHydrationWarning>
+    <html lang="fr" className={`${sans.variable} ${serif.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: BOOT }} />
       </head>

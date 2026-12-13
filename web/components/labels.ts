@@ -2,10 +2,49 @@
 export const AGENTS: Record<string, string> = {
   orchestrator: "Orchestrateur",
   sql_agent: "Agent SQL",
-  explain_agent: "Agent explicabilité",
+  explain_agent: "Agent explication",
   decision_agent: "Agent décision",
+  make_chart: "Graphique",
 };
 
+// Figures are written the French way, in the mono face (class "num").
+const decimal = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+const signed = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 3, maximumFractionDigits: 3, signDisplay: "always" });
+const seconds = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const percent = new Intl.NumberFormat("fr-FR", { style: "percent", maximumFractionDigits: 1 });
+const dollars = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "USD", minimumFractionDigits: 4, maximumFractionDigits: 4 });
+const integer = new Intl.NumberFormat("fr-FR");
+
+export const fmt = {
+  pd: (x: number) => decimal.format(x),
+  signed: (x: number) => signed.format(x),
+  duration: (ms: number) => `${seconds.format(ms / 1000)} s`,
+  percent: (x: number) => percent.format(x),
+  cost: (x: number) => dollars.format(x),
+  count: (x: number) => integer.format(x),
+};
+
+/** What a step of the trace is, in plain words. */
+export function stepName(step: { agent: string; tool: string | null; turn: number }): string {
+  const agent = AGENTS[step.agent] ?? step.agent;
+  if (step.tool?.startsWith("ask_")) return `Délégation : ${agent}`;
+  if (step.tool) return TOOLS[step.tool] ?? step.tool;
+  return `${agent}, tour ${step.turn}`;
+}
+
+// Model features, as an analyst reads them.
+export const FEATURES: Record<string, string> = {
+  credit_score: "Score de crédit",
+  purchase_amount: "Montant financé",
+  debt_to_income_ratio: "Taux d’endettement",
+  age: "Âge",
+  employment_type: "Type d’emploi",
+  monthly_income: "Revenu mensuel",
+  bnpl_installments: "Nombre d’échéances",
+  app_usage_frequency: "Usage de l’application",
+  product_category: "Catégorie de produit",
+  location: "Pays",
+};
 export const TOOLS: Record<string, string> = {
   list_tables: "Liste des vues",
   describe_table: "Description d’une vue",

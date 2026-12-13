@@ -1,42 +1,48 @@
-/* Direction A « Registre » : see web/DESIGN.md. Light by default, dark set by
-   data-theme on <html> (inline script in layout.tsx: stored choice, else the system). */
+/* Copilote crédit: see web/DESIGN.md. Dark by default, an equivalent light theme set by
+   data-theme="light" on <html> (inline script in layout.tsx: the stored choice). */
 :root {
-  color-scheme: light;
-  --bg: #f5f7f8;
-  --surface: #ffffff;
-  --surface-2: #eef1f3;
-  --line: #d8dee4;
-  --line-strong: #b8c1cc;
-  --text: #15202e;
-  --text-2: #566172;
-  --ink: #1b3a66;
-  --ink-hover: #244b82;
-  --on-ink: #ffffff;
-  --note: #0b6b60;
-  --note-line: rgb(11 107 96 / 0.45);
-  --note-wash: #e2f1ee;
-  --alarm: #b42318;
-  --alarm-wash: #fcebe9;
-  --sim: #8a5a00;
-  --sim-wash: #fbf1dc;
-  --skeleton: #e6eaee;
-  --code-bg: #f1f3f5;
-  --shadow-1: 0 1px 2px rgb(21 32 46 / 0.06);
-  --shadow-2: 0 12px 32px rgb(21 32 46 / 0.14);
+  color-scheme: dark;
+  --bg: #0b1016;
+  --bg-2: #0e151d;
+  --surface: #111821;
+  --surface-on: #17202b;
+  --line: #1c2631;
+  --line-card: #222d3a;
+  --line-deco: #2a3644;
+  --line-field: #566577;
+  --text: #e6ebf1;
+  --text-soft: #c3ccd6;
+  --text-2: #9aa7b6;
+  --text-3: #7f8c9b;
+  --accent: #34d399;
+  --accent-line: rgb(52 211 153 / 0.4);
+  --on-accent: #04281c;
+  --pill: #13261f;
+  --note-on: #12201b;
+  --risk: #f2786d;
+  --risk-wash: rgb(242 120 109 / 0.16);
+  --on-risk: #2b0b08;
+  --threshold: #e8b04b;
+  --threshold-wash: rgb(232 176 75 / 0.14);
+  --blue: #6e9be0;
+  --link: #8fb4ec;
+  --grid-line: #ffffff08;
+  --skeleton: #1a2430;
+  --code-bg: #0b1016;
+  --scrim: rgb(5 8 12 / 0.6);
 
   --font-text: var(--font-sans), system-ui, sans-serif;
   --font-display: var(--font-serif), Georgia, serif;
-  --font-code: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --font-num: var(--font-mono), ui-monospace, "SF Mono", Menlo, monospace;
   --t-xs: 12px; --l-xs: 16px;
   --t-sm: 13px; --l-sm: 20px;
   --t-md: 15px; --l-md: 24px;
   --t-lg: 17px; --l-lg: 26px;
-  --t-xl: 24px; --l-xl: 32px;
-  --t-2xl: 32px; --l-2xl: 38px;
+  --t-xl: 26px; --l-xl: 32px;
 
   --s-1: 2px; --s-2: 4px; --s-3: 8px; --s-4: 12px; --s-5: 16px;
   --s-6: 24px; --s-7: 32px; --s-8: 48px; --s-9: 64px;
-  --r-1: 3px; --r-2: 6px; --r-3: 10px;
+  --r-pill: 5px; --r-field: 10px; --r-card: 12px; --r-panel: 16px;
 
   --fast: 150ms;
   --base: 200ms;
@@ -44,30 +50,36 @@
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-/* Dark is its own palette, not an inversion: elevation by surface, never by shadow. */
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #0f151d;
-  --surface: #151d27;
-  --surface-2: #1b2430;
-  --line: #2a3543;
-  --line-strong: #3b4858;
-  --text: #e4e9ef;
-  --text-2: #9ba6b5;
-  --ink: #8db0e6;
-  --ink-hover: #a8c3ee;
-  --on-ink: #0f151d;
-  --note: #55c2b1;
-  --note-line: rgb(85 194 177 / 0.5);
-  --note-wash: #16332f;
-  --alarm: #f2786d;
-  --alarm-wash: #3a1c1a;
-  --sim: #e2b45c;
-  --sim-wash: #342813;
-  --skeleton: #222c39;
-  --code-bg: #1f2935;
-  --shadow-1: none;
-  --shadow-2: 0 0 0 1px var(--line), 0 16px 40px rgb(0 0 0 / 0.45);
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f6f8fa;
+  --bg-2: #eef2f5;
+  --surface: #ffffff;
+  --surface-on: #e9eff4;
+  --line: #e1e7ed;
+  --line-card: #d5dde5;
+  --line-deco: #d5dde5;
+  --line-field: #7c8999;
+  --text: #0f1720;
+  --text-soft: #33404e;
+  --text-2: #4a5868;
+  --text-3: #5f6c7b;
+  --accent: #047857;
+  --accent-line: rgb(4 120 87 / 0.45);
+  --on-accent: #ffffff;
+  --pill: #ddf3ea;
+  --note-on: #ecf8f2;
+  --risk: #c0362c;
+  --risk-wash: rgb(192 54 44 / 0.1);
+  --on-risk: #ffffff;
+  --threshold: #9a6700;
+  --threshold-wash: rgb(154 103 0 / 0.1);
+  --blue: #2f62b8;
+  --link: #1f5fbf;
+  --grid-line: #0f17200a;
+  --skeleton: #e3e9ef;
+  --code-bg: #f6f8fa;
+  --scrim: rgb(15 23 32 / 0.35);
 }
 
 * { box-sizing: border-box; }
@@ -78,7 +90,6 @@ body {
   line-height: var(--l-md);
   color: var(--text);
   background: var(--bg);
-  font-variant-numeric: tabular-nums lining-nums;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
@@ -88,12 +99,13 @@ p, li { text-wrap: pretty; }
 button, input, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; touch-action: manipulation; }
 button:disabled { cursor: not-allowed; }
-::selection { background: var(--note-wash); color: var(--text); }
-textarea, input { caret-color: var(--ink); }
-:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: var(--r-1); }
-a { color: var(--ink); text-underline-offset: 3px; }
-code, pre { font-family: var(--font-code); font-size: var(--t-sm); }
-* { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+::selection { background: var(--pill); color: var(--text); }
+textarea, input { caret-color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-pill); }
+a { color: var(--link); text-underline-offset: 3px; }
+code, pre, kbd { font-family: var(--font-num); font-size: var(--t-sm); }
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+* { scrollbar-width: thin; scrollbar-color: var(--line-deco) transparent; }
 @media (pointer: fine) { html { overscroll-behavior: none; } }
 
 .visually-hidden {
@@ -103,18 +115,27 @@ code, pre { font-family: var(--font-code); font-size: var(--t-sm); }
 
 .skip-link {
   position: fixed; top: var(--s-3); left: var(--s-3); z-index: 100;
-  padding: var(--s-3) var(--s-5); border-radius: var(--r-2);
-  background: var(--ink); color: var(--on-ink); font-weight: 600; text-decoration: none;
+  padding: var(--s-3) var(--s-5); border-radius: var(--r-field);
+  background: var(--accent); color: var(--on-accent); font-weight: 600; text-decoration: none;
   transform: translateY(-200%);
 }
 .skip-link:focus-visible { transform: none; }
 
 /* Theme toggle: show the icon of the theme you would switch to. */
-:root[data-theme="dark"] .theme-icon-dark,
-:root:not([data-theme="dark"]) .theme-icon-light { display: none; }
+:root:not([data-theme="light"]) .theme-icon-dark,
+:root[data-theme="light"] .theme-icon-light { display: none; }
 
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes breathe { 50% { opacity: 0.55; } }
+@keyframes pulse {
+  0% { box-shadow: 0 0 0 0 var(--accent-line); }
+  70%, 100% { box-shadow: 0 0 0 7px transparent; }
+}
+@keyframes halo {
+  0% { r: 6; opacity: 0.6; }
+  100% { r: 18; opacity: 0; }
+}
+@keyframes blink { 50% { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
-import { CircleAlert, FlaskConical } from "lucide-react";
+import { CircleAlert, FlaskConical, Workflow } from "lucide-react";
 import type { Note, Table } from "@/lib/types";
 import { AGENTS, TOOLS } from "./labels";
 import styles from "./workspace.module.css";
@@ -54,7 +54,7 @@ function NoteTable({ table }: { table: Table }) {
 }
 
 /** One numbered note per tool call. Hover and focus are handled by the shell (data-note). */
-export default function Notes({ notes }: { notes: Note[] }) {
+export default function Notes({ notes, onOpenStep }: { notes: Note[]; onOpenStep: (step: string) => void }) {
   if (notes.length === 0) {
     return <p className={styles.notesEmpty}>Aucun outil n’a été appelé pour cette réponse.</p>;
   }
@@ -81,8 +81,26 @@ export default function Notes({ notes }: { notes: Note[] }) {
             {n.number}
           </button>
           <div className={styles.noteBody}>
-            <p className={styles.noteAgent}>{AGENTS[n.agent] ?? n.agent}</p>
-            <p className={styles.noteTool}>{TOOLS[n.tool] ?? n.tool}</p>
+            <div className={styles.noteHead}>
+              <p className={styles.noteAgent}>{AGENTS[n.agent] ?? n.agent}</p>
+              {n.step && (
+                <button
+                  type="button"
+                  className={styles.stepLink}
+                  onClick={() => onOpenStep(n.step!)}
+                  title="Voir l’étape qui a produit cette note"
+                >
+                  <Workflow size={12} aria-hidden />
+                  Étape <span className="num">{n.step.slice(1)}</span>
+                </button>
+              )}
+            </div>
+            <p className={styles.noteTool}>
+              {TOOLS[n.tool] ?? n.tool}{" "}
+              <span className="num" translate="no">
+                {n.tool}
+              </span>
+            </p>
             {n.source && (
               <p className={styles.noteMeta} translate="no">
                 {n.source}

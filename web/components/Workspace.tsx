@@ -4,7 +4,10 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { useRouter } from "next/navigation";
 import { MotionConfig, motion } from "motion/react";
 import {
+  ArrowUp,
   CircleCheck,
+  FileSearch,
+  LayoutDashboard,
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
@@ -12,35 +15,37 @@ import {
   PanelRightOpen,
   Plus,
   RotateCcw,
-  SendHorizontal,
+  Search,
   TriangleAlert,
   X,
 } from "lucide-react";
-import type { Turn } from "@/lib/types";
+import { ask as askAgents, type StepEvent } from "@/lib/ask";
+import type { Note, TraceStep, Turn } from "@/lib/types";
 import Answer from "./Answer";
-import Monogram from "./Monogram";
+import CommandPalette, { type Command } from "./CommandPalette";
+import DecisionCard from "./DecisionCard";
+import Logo from "./Logo";
 import Notes from "./Notes";
+import PortfolioTiles from "./PortfolioTiles";
+import RunDetail from "./RunDetail";
+import RunTimeline from "./RunTimeline";
+import ShapWaterfall from "./ShapWaterfall";
 import ThemeToggle from "./ThemeToggle";
-import { EXAMPLES } from "./labels";
+import { EXAMPLES, fmt } from "./labels";
 import styles from "./workspace.module.css";
 
-type Failure = { title: string; detail: string; question?: string };
+type Failure = { title: string; detail: string; question?: string; steps: TraceStep[] };
+type Pending = { question: string; since: number; steps: TraceStep[]; fallback: boolean };
 
 const SRC_MIN = 300;
 const SRC_MAX = 420;
-const cost = new Intl.NumberFormat("fr-FR", {
-  style: "currency",
-  currency: "USD",
-  minimumFractionDigits: 4,
-  maximumFractionDigits: 4,
-});
 
 // Figure ↔ note highlight: the shell carries data-active-note; these rules light every
 // element with the same data-note. Static CSS, so hovering re-renders nothing.
 const HIGHLIGHT = Array.from({ length: 60 }, (_, i) => i + 1)
   .map(
     (n) =>
-      `[data-active-note="${n}"] [data-note="${n}"]{--hl-bg:var(--note-wash);--pill-bg:var(--note);--pill-fg:var(--on-ink);--fig-line:var(--note)}`,
+      `[data-active-note="${n}"] [data-note="${n}"]{--hl-bg:var(--note-on);--hl-line:var(--accent);--pill-bg:var(--accent);--pill-fg:var(--on-accent);--fig-line:var(--accent)}`,
   )
   .join("");
 
@@ -75,9 +80,21 @@ function useWidth(): "wide" | "desk" | "narrow" {
   );
 }
 
+/** Milliseconds since `since`, ticking while `since` is set. */
+function useElapsed(since: number | null): number {
+  const [now, setNow] = useState(0);
+  useEffect(() => {
+    if (since === null) return;
+    const tick = () => setNow(Date.now());
+    const timer = setInterval(tick, 250);
+    return () => clearInterval(timer);
+  }, [since]);
+  return since === null ? 0 : Math.max(0, now - since);
+}
+
 const smooth = () => (matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
 
-function failureOf(status: number, body: { detail?: unknown }, question: string): Failure {
+function failureOf(status: number, body: { detail?: unknown }, question: string, steps: TraceStep[]): Failure {
   const detail = typeof body.detail === "string" ? body.detail : "";
   if (status === 503)
     return {
@@ -85,42 +102,33 @@ function failureOf(status: number, body: { detail?: unknown }, question: string)
       detail:
         "Il est arrêté ou en train de redémarrer. Réessayez dans un instant ; s’il reste indisponible, il doit être relancé (make web-api).",
       question,
+      steps,
     };
   if (status === 502)
-    return {
-      title: "Les agents n’ont pas pu répondre",
-      detail: `${detail} Reformulez la question ou réessayez.`.trim(),
-      question,
-    };
+    return { title: "Les agents n’ont pas pu répondre", detail: `${detail} Reformulez la question ou réessayez.`.trim(), question, steps };
   if (status === 422)
     return {
       title: "La question n’a pas été envoyée",
       detail: "Elle est vide ou dépasse 2 000 caractères. Raccourcissez-la, puis renvoyez-la.",
+      steps,
     };
-  return {
-    title: "La question n’a pas été envoyée",
-    detail: detail || `Le serveur a répondu ${status}. Réessayez.`,
-    question,
-  };
+  return { title: "La question n’a pas été envoyée", detail: detail || `Le serveur a répondu ${status}. Réessayez.`, question, steps };
 }
 
-function Elapsed({ since }: { since: number }) {
-  const [now, setNow] = useState(since);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-  const seconds = Math.max(0, Math.round((now - since) / 1000));
-  return (
-    <>
-      <span aria-hidden>Les agents travaillent depuis {seconds} s</span>
-      {/* Announced every 10 s, not every second. */}
-      <span className="visually-hidden" role="status">
-        {seconds >= 10 ? `Les agents travaillent depuis ${Math.floor(seconds / 10) * 10} secondes.` : ""}
-      </span>
-    </>
-  );
+/** Steps still running when the question failed are shown as stopped by the error. */
+const stopped = (steps: TraceStep[]) => steps.map((s) => (s.status === "running" ? { ...s, status: "error" as const } : s));
+
+function applyStep(steps: TraceStep[], event: StepEvent): TraceStep[] {
+  if (event.event === "step_started") return [...steps, event.step];
+  return steps.map((s) => (s.id === event.id ? { ...s, ended_ms: event.ended_ms, status: event.status } : s));
 }
+
+/** The notes that feed the decision card and the waterfall, when the answer has them. */
+function decisionNote(notes: Note[]) {
+  const scored = notes.filter((n) => n.data?.pd !== undefined && n.data?.threshold !== undefined);
+  return scored.find((n) => n.data?.recommended_action) ?? scored[0];
+}
+const shapNote = (notes: Note[]) => notes.find((n) => n.data?.base_value !== undefined && n.data?.shap_contributions?.length);
 
 export default function Workspace({ account }: { account: ReactNode }) {
   const router = useRouter();
@@ -128,15 +136,19 @@ export default function Workspace({ account }: { account: ReactNode }) {
   const composer = useRef<HTMLTextAreaElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const sourcesButton = useRef<HTMLButtonElement>(null);
+  const searchButton = useRef<HTMLButtonElement>(null);
   const focusAnswer = useRef(false);
+  const inflight = useRef<AbortController | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [current, setCurrent] = useState<number | null>(null);
-  const [pending, setPending] = useState<{ question: string; since: number } | null>(null);
+  const [pending, setPending] = useState<Pending | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [seen, setSeen] = useState<Set<number>>(new Set());
   const [emptyHint, setEmptyHint] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [announce, setAnnounce] = useState("");
+  const [palette, setPalette] = useState<{ initial: string } | null>(null);
+  const [detail, setDetail] = useState<{ step: string | null } | null>(null);
 
   const width = useWidth();
   const railPref = usePref("rail");
@@ -144,10 +156,13 @@ export default function Workspace({ account }: { account: ReactNode }) {
   const widthPref = usePref("sourcesWidth");
   const railOpen = railPref ? railPref === "open" : width === "wide";
   const sourcesOpen = width === "narrow" ? drawer : sourcesPref !== "closed";
-  const sourcesWidth = Number(widthPref) || 380;
+  const sourcesWidth = Number(widthPref) || 320;
+  const elapsed = useElapsed(pending?.since ?? null);
 
   const turn = current === null ? null : turns[current];
   const notes = turn?.notes ?? [];
+  const home = !pending && !failure && !turn;
+  const runSteps = pending?.steps ?? failure?.steps ?? turn?.trace ?? [];
 
   function fill(question: string) {
     const field = composer.current;
@@ -165,52 +180,62 @@ export default function Workspace({ account }: { account: ReactNode }) {
       composer.current?.focus();
       return;
     }
-    setPending({ question, since: Date.now() });
+    const controller = new AbortController();
+    inflight.current = controller;
+    let steps: TraceStep[] = [];
+    setPending({ question, since: Date.now(), steps, fallback: false });
     setFailure(null);
     setCurrent(null);
     setEmptyHint(false);
     setAnnounce("Question envoyée.");
     try {
-      const response = await fetch("/api/ask", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question }),
-      });
-      if (response.status === 401) return router.replace("/login");
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        const failed = failureOf(response.status, body, question);
+      const reply = await askAgents(
+        question,
+        (event) => {
+          steps = applyStep(steps, event);
+          setPending((p) => p && { ...p, steps });
+        },
+        () => setPending((p) => p && { ...p, fallback: true }),
+        controller.signal,
+      );
+      if (reply.status === 401) return router.replace("/login");
+      if (reply.status !== 200) {
+        const failed = failureOf(reply.status, reply.body, question, stopped(steps));
         setFailure(failed);
         setAnnounce(failed.title);
         return;
       }
-      const answered = body as Turn;
+      const answered = reply.body as unknown as Turn;
       // One question at a time (pending guard), so `turns` is current here.
       setTurns([...turns, answered]);
       setCurrent(turns.length);
       if (composer.current) composer.current.value = "";
       const missing = answered.unsupported.length;
       setAnnounce(
-        missing
-          ? `Réponse reçue. Attention : ${missing} chiffre${missing > 1 ? "s" : ""} sans source.`
-          : "Réponse reçue.",
+        missing ? `Réponse reçue. Attention : ${missing} chiffre${missing > 1 ? "s" : ""} sans source.` : "Réponse reçue.",
       );
       focusAnswer.current = true;
     } catch {
+      if (controller.signal.aborted) return;
       const failed = {
         title: "Le serveur web ne répond pas",
-        detail:
-          "Vérifiez votre connexion, puis réessayez. Si cela continue, prévenez la personne qui administre l’outil.",
+        detail: "Vérifiez votre connexion, puis réessayez. Si cela continue, prévenez la personne qui administre l’outil.",
         question,
+        steps: stopped(steps),
       };
       setFailure(failed);
       setAnnounce(failed.title);
     } finally {
+      if (inflight.current === controller) inflight.current = null;
       setPending(null);
     }
   }
 
+  // Leaving the page stops the agents' work (the stream's abort reaches the backend).
+  useEffect(() => () => inflight.current?.abort(), []);
+
   async function signOut() {
+    inflight.current?.abort();
     await fetch("/api/session", { method: "DELETE" }).catch(() => null);
     router.replace("/login");
   }
@@ -219,6 +244,12 @@ export default function Workspace({ account }: { account: ReactNode }) {
     setCurrent(null);
     setFailure(null);
     fill("");
+  }
+
+  function goHome() {
+    setCurrent(null);
+    setFailure(null);
+    document.getElementById("reponse")?.scrollTo({ top: 0, behavior: smooth() });
   }
 
   function toggleSources() {
@@ -238,11 +269,39 @@ export default function Workspace({ account }: { account: ReactNode }) {
 
   function revealFigure(n: string) {
     if (width === "narrow") setDrawer(false);
-    const figure = document.querySelector<HTMLButtonElement>(
-      `#reponse [data-kind="figure"][data-note="${n}"]`,
-    );
+    const figure = document.querySelector<HTMLButtonElement>(`#reponse [data-kind="figure"][data-note="${n}"]`);
     figure?.scrollIntoView({ block: "center", behavior: smooth() });
     figure?.focus({ preventScroll: true });
+  }
+
+  function openStep(step: string | null) {
+    if (width === "narrow") setDrawer(false);
+    setDetail({ step });
+  }
+
+  function commands(query: string): Command[] {
+    const q = query.trim().toLowerCase();
+    const number = q.match(/^(?:n°\s*|demande\s*)?(\d+)$/)?.[1];
+    if (number) {
+      return [
+        {
+          id: "open",
+          label: `Ouvrir la demande n° ${number}`,
+          hint: "Entrée",
+          run: () => ask(`Explique la décision pour la demande ${number} : probabilité de défaut, raisons et action recommandée.`),
+        },
+      ];
+    }
+    const all: Command[] = [
+      { id: "new", label: "Nouvelle question", run: startOver },
+      { id: "app", label: "Ouvrir une demande n° …", hint: "tapez le numéro", fill: "n° " },
+      { id: "home", label: "Portefeuille", run: goHome },
+      { id: "theme", label: "Changer de thème", run: () => document.querySelector<HTMLButtonElement>("[data-theme-toggle]")?.click() },
+      { id: "sources", label: sourcesOpen ? "Replier les Sources" : "Déplier les Sources", hint: "N", run: toggleSources },
+    ];
+    if (runSteps.length) all.push({ id: "run", label: "Voir le déroulé", run: () => openStep(null) });
+    const words = q.replace(/^n°\s*/, "");
+    return all.filter((c) => !words || c.label.toLowerCase().includes(words));
   }
 
   // A new answer takes the focus, so keyboard and screen reader users start reading it.
@@ -253,10 +312,16 @@ export default function Workspace({ account }: { account: ReactNode }) {
     }
   }, [turn]);
 
-  // N toggles the Sources; Escape closes the drawer.
+  // ⌘K / Ctrl+K opens the palette; N toggles the Sources; Escape closes the drawer.
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement;
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setPalette({ initial: "" });
+        return;
+      }
+      if (palette || detail) return;
       if (event.key === "Escape" && drawer) {
         setDrawer(false);
         sourcesButton.current?.focus();
@@ -324,6 +389,9 @@ export default function Workspace({ account }: { account: ReactNode }) {
   const seenCurrent = current !== null && seen.has(current);
   const RailIcon = railOpen ? PanelLeftClose : PanelLeftOpen;
   const SourcesIcon = sourcesOpen ? PanelRightClose : PanelRightOpen;
+  const decision = turn ? decisionNote(turn.notes) : undefined;
+  const shap = turn ? shapNote(turn.notes) : undefined;
+  const seconds = Math.floor(elapsed / 1000);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -342,10 +410,10 @@ export default function Workspace({ account }: { account: ReactNode }) {
           {announce}
         </p>
 
-        <nav className={styles.rail} aria-label="Session">
+        <nav className={styles.rail} aria-label="Navigation">
           <div className={styles.railTop}>
             <span className={styles.brand}>
-              <Monogram />
+              <Logo />
               <span className={styles.brandName}>Copilote crédit</span>
             </span>
             <button
@@ -360,50 +428,57 @@ export default function Workspace({ account }: { account: ReactNode }) {
             </button>
           </div>
 
-          <button type="button" className={styles.newQuestion} onClick={startOver} title="Nouvelle question">
+          <button
+            type="button"
+            className={styles.newQuestion}
+            onClick={startOver}
+            aria-current={home ? "page" : undefined}
+            title="Nouvelle question"
+          >
             <Plus size={16} aria-hidden />
             <span className={styles.railText}>Nouvelle question</span>
           </button>
 
+          <ul className={styles.railNav}>
+            <li>
+              <button type="button" onClick={goHome} title="Portefeuille">
+                <LayoutDashboard size={16} aria-hidden />
+                <span className={styles.railText}>Portefeuille</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" onClick={() => setPalette({ initial: "n° " })} title="Demandes">
+                <FileSearch size={16} aria-hidden />
+                <span className={styles.railText}>Demandes</span>
+              </button>
+            </li>
+          </ul>
+
           <div className={styles.railScroll}>
             {turns.length > 0 && (
-              <section className={styles.railGroup} aria-labelledby="rail-session">
-                <h2 id="rail-session" className={styles.railHeading}>
-                  Cette session
+              <section aria-labelledby="rail-recent">
+                <h2 id="rail-recent" className={styles.railHeading}>
+                  Récent
                 </h2>
                 <ul className={styles.railList}>
-                  {turns.map((t, i) => (
+                  {[...turns.keys()].reverse().map((i) => (
                     <li key={i}>
                       <button
                         type="button"
                         aria-current={i === current ? "true" : undefined}
-                        title={t.question}
+                        title={turns[i].question}
                         onClick={() => {
                           setCurrent(i);
                           setFailure(null);
                         }}
                       >
-                        {t.question}
+                        {turns[i].question}
                       </button>
                     </li>
                   ))}
                 </ul>
               </section>
             )}
-            <section className={styles.railGroup} aria-labelledby="rail-examples">
-              <h2 id="rail-examples" className={styles.railHeading}>
-                Exemples
-              </h2>
-              <ul className={styles.railList}>
-                {EXAMPLES.map((e) => (
-                  <li key={e.question}>
-                    <button type="button" title={e.question} onClick={() => fill(e.question)}>
-                      {e.hint}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
           </div>
 
           <div className={styles.railFoot}>
@@ -419,55 +494,71 @@ export default function Workspace({ account }: { account: ReactNode }) {
         </nav>
 
         <main className={styles.main} id="contenu">
-          <div className={styles.mainBar}>
-            <button
-              ref={sourcesButton}
-              type="button"
-              className={styles.ghostButton}
-              onClick={toggleSources}
-              aria-expanded={sourcesOpen}
-              aria-controls="sources"
-            >
-              Sources{notes.length > 0 && ` (${notes.length})`}
-            </button>
-          </div>
+          <header className={styles.mainHead}>
+            <h1 className={styles.pageTitle}>Portefeuille BNPL</h1>
+            <div className={styles.headActions}>
+              <button
+                ref={searchButton}
+                type="button"
+                className={styles.search}
+                onClick={() => setPalette({ initial: "" })}
+                aria-haspopup="dialog"
+              >
+                <Search size={15} aria-hidden />
+                <span className={styles.searchText}>Rechercher</span>
+                <kbd className={styles.kbd} aria-label="Commande K">
+                  ⌘K
+                </kbd>
+              </button>
+              <button
+                ref={sourcesButton}
+                type="button"
+                className={`${styles.ghostButton} ${styles.sourcesToggle}`}
+                onClick={toggleSources}
+                aria-expanded={sourcesOpen}
+                aria-controls="sources"
+              >
+                Sources{notes.length > 0 && <span className="num"> ({notes.length})</span>}
+              </button>
+            </div>
+          </header>
 
           <div className={styles.page} id="reponse">
+            <PortfolioTiles />
+
             {pending ? (
-              <section className={styles.view} aria-busy="true" aria-labelledby="pending-question">
-                <h1 id="pending-question" className={styles.question}>
+              <section className={styles.card} aria-busy="true" aria-labelledby="pending-question">
+                <h2 id="pending-question" className={styles.question}>
                   {pending.question}
-                </h1>
+                </h2>
+                <RunTimeline steps={pending.steps} done={false} elapsedMs={elapsed} onOpen={() => openStep(null)} />
                 <p className={styles.working}>
-                  <span className={styles.spinner} aria-hidden />
-                  <Elapsed since={pending.since} />
+                  <span aria-hidden>
+                    Les agents travaillent depuis <span className="num">{seconds}</span> s
+                    {pending.fallback && " (suivi en direct indisponible : la réponse arrivera d’un bloc)"}
+                  </span>
+                  {/* Announced every 10 s, not every second. */}
+                  <span className="visually-hidden" role="status">
+                    {seconds >= 10 ? `Les agents travaillent depuis ${Math.floor(seconds / 10) * 10} secondes.` : ""}
+                  </span>
                 </p>
-                <p className={styles.workingHint}>
-                  Une question qui mobilise plusieurs agents prend une à deux minutes.
-                </p>
-                <div className={styles.skeleton} aria-hidden>
-                  {[92, 100, 84, 96, 60].map((w, i) => (
-                    <span key={i} className={styles.skeletonLine} style={{ width: `${w}%` }} />
-                  ))}
-                </div>
               </section>
             ) : failure ? (
-              <section className={styles.view} aria-labelledby="failure-title">
+              <section className={styles.card} aria-labelledby="failure-title">
                 {failure.question && <p className={styles.failedQuestion}>{failure.question}</p>}
+                {failure.steps.length > 0 && (
+                  <RunTimeline steps={failure.steps} done={false} onOpen={() => openStep(null)} />
+                )}
                 <div className={styles.failure}>
                   <TriangleAlert size={20} aria-hidden />
                   <div>
-                    <h1 id="failure-title" className={styles.failureTitle}>
+                    <h2 id="failure-title" className={styles.failureTitle}>
                       {failure.title}
-                    </h1>
+                    </h2>
                     <p>{failure.detail}</p>
                     <div className={styles.failureActions}>
                       {failure.question && (
-                        <button
-                          type="button"
-                          className={styles.primaryButton}
-                          onClick={() => ask(failure.question!)}
-                        >
+                        <button type="button" className={styles.primaryButton} onClick={() => ask(failure.question!)}>
                           <RotateCcw size={15} aria-hidden /> Réessayer
                         </button>
                       )}
@@ -481,14 +572,22 @@ export default function Workspace({ account }: { account: ReactNode }) {
             ) : turn ? (
               <motion.article
                 key={current}
-                className={styles.view}
+                className={styles.card}
                 initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
+                aria-labelledby="answer-title"
               >
-                <h1 ref={heading} tabIndex={-1} className={styles.question}>
+                <h2 id="answer-title" ref={heading} tabIndex={-1} className={styles.question}>
                   {turn.question}
-                </h1>
+                </h2>
+                <RunTimeline steps={turn.trace} done onOpen={() => openStep(null)} />
+                {(decision || shap) && (
+                  <div className={styles.evidence}>
+                    {decision && <DecisionCard note={decision} />}
+                    {shap && <ShapWaterfall note={shap} />}
+                  </div>
+                )}
                 <Answer markdown={turn.answer} />
                 <footer className={styles.answerFoot}>
                   {turn.unsupported.length === 0 ? (
@@ -506,14 +605,11 @@ export default function Workspace({ account }: { account: ReactNode }) {
                     >
                       <TriangleAlert size={18} aria-hidden />
                       <div>
-                        <h2 id="alarm-title" className={styles.alarmTitle}>
-                          {turn.unsupported.length === 1
-                            ? "1 chiffre sans source"
-                            : `${turn.unsupported.length} chiffres sans source`}
-                        </h2>
+                        <h3 id="alarm-title" className={styles.alarmTitle}>
+                          {turn.unsupported.length === 1 ? "1 chiffre sans source" : `${turn.unsupported.length} chiffres sans source`}
+                        </h3>
                         <p>
-                          Aucun résultat d’outil ne donne{" "}
-                          {turn.unsupported.length === 1 ? "ce chiffre" : "ces chiffres"} :{" "}
+                          Aucun résultat d’outil ne donne {turn.unsupported.length === 1 ? "ce chiffre" : "ces chiffres"} :{" "}
                           {turn.unsupported.map((f, i) => (
                             <span key={i}>
                               {i > 0 && ", "}
@@ -521,9 +617,7 @@ export default function Workspace({ account }: { account: ReactNode }) {
                             </span>
                           ))}
                           .{" "}
-                          {turn.unsupported.length === 1
-                            ? "Vérifiez-le avant de le reprendre."
-                            : "Vérifiez-les avant de les reprendre."}
+                          {turn.unsupported.length === 1 ? "Vérifiez-le avant de le reprendre." : "Vérifiez-les avant de les reprendre."}
                         </p>
                         {!seenCurrent && (
                           <button
@@ -542,24 +636,26 @@ export default function Workspace({ account }: { account: ReactNode }) {
                     </section>
                   )}
                   {turn.cost_usd !== null && (
-                    <p className={styles.cost}>Coût de la réponse : {cost.format(turn.cost_usd)}</p>
+                    <p className={styles.cost}>
+                      Coût de la réponse : <span className="num">{fmt.cost(turn.cost_usd)}</span>
+                    </p>
                   )}
                   {turn.stop_reason && turn.stop_reason !== "end_turn" && (
                     <p className={styles.stopped}>
-                      La réponse a été interrompue (<span translate="no">{turn.stop_reason}</span>) : elle
-                      peut être incomplète.
+                      La réponse a été interrompue (<span translate="no">{turn.stop_reason}</span>) : elle peut être
+                      incomplète.
                     </p>
                   )}
                 </footer>
               </motion.article>
             ) : (
-              <section className={styles.view} aria-labelledby="empty-title">
-                <h1 id="empty-title" className={styles.question}>
+              <section className={styles.card} aria-labelledby="empty-title">
+                <h2 id="empty-title" className={styles.question}>
                   Que voulez-vous vérifier ?
-                </h1>
+                </h2>
                 <p className={styles.lead}>
-                  Les agents interrogent le portefeuille, expliquent un score ou simulent une relance.
-                  Chaque chiffre de leur réponse renvoie à sa source, dans la colonne de droite.
+                  Les agents interrogent le portefeuille, expliquent un score ou simulent une relance. Chaque chiffre de
+                  leur réponse renvoie à sa source, dans la colonne de droite.
                 </p>
                 <ul className={styles.examples}>
                   {EXAMPLES.map((e) => (
@@ -589,7 +685,7 @@ export default function Workspace({ account }: { account: ReactNode }) {
               id="question"
               name="question"
               ref={composer}
-              rows={2}
+              rows={1}
               maxLength={2000}
               autoComplete="off"
               placeholder="Posez une question sur un client, une demande, un risque ou une campagne…"
@@ -603,17 +699,16 @@ export default function Workspace({ account }: { account: ReactNode }) {
                 }
               }}
             />
-            <div className={styles.composerBar}>
-              <p id="composer-help" className={styles.composerHelp} data-warn={emptyHint || undefined}>
-                {emptyHint
-                  ? "Écrivez une question avant de l’envoyer."
-                  : "Entrée pour envoyer, Maj + Entrée pour aller à la ligne."}
-              </p>
-              <button type="submit" className={styles.primaryButton} disabled={pending !== null}>
-                {pending ? "Envoi…" : "Envoyer"}
-                <SendHorizontal size={15} aria-hidden />
-              </button>
-            </div>
+            <button type="submit" className={styles.send} disabled={pending !== null} aria-label="Envoyer la question">
+              {pending ? <span className={styles.spinner} aria-hidden /> : <ArrowUp size={18} aria-hidden />}
+            </button>
+            <p
+              id="composer-help"
+              className={emptyHint ? styles.composerWarn : "visually-hidden"}
+              data-warn={emptyHint || undefined}
+            >
+              {emptyHint ? "Écrivez une question avant de l’envoyer." : "Entrée pour envoyer, Maj + Entrée pour aller à la ligne."}
+            </p>
           </form>
         </main>
 
@@ -634,9 +729,12 @@ export default function Workspace({ account }: { account: ReactNode }) {
           )}
           <div className={styles.sourcesHead}>
             <h2 id="sources-title" className={styles.sourcesTitle}>
-              Sources et notes
-              {notes.length > 0 && <span className={styles.sourcesCount}>{notes.length}</span>}
+              Sources
+              {notes.length > 0 && <span className={`${styles.sourcesCount} num`}>{notes.length}</span>}
             </h2>
+            <kbd className={`${styles.kbd} ${styles.sourcesKey}`} title="Touche N : replier ou déplier">
+              N
+            </kbd>
             <button
               type="button"
               className={styles.iconButton}
@@ -659,7 +757,7 @@ export default function Workspace({ account }: { account: ReactNode }) {
               <button
                 key={n.number}
                 type="button"
-                className={styles.noteCall}
+                className={`${styles.noteCall} num`}
                 data-note={n.number}
                 data-kind="strip"
                 aria-label={`Ouvrir la note ${n.number}`}
@@ -683,11 +781,11 @@ export default function Workspace({ account }: { account: ReactNode }) {
                 ))}
               </div>
             ) : turn ? (
-              <Notes key={current} notes={turn.notes} />
+              <Notes key={current} notes={turn.notes} onOpenStep={openStep} />
             ) : (
               <p className={styles.notesEmpty}>
-                Chaque appel d’outil des agents devient une note numérotée : sa source, sa requête SQL,
-                son tableau et son graphique. Survolez un chiffre de la réponse pour voir sa note.
+                Chaque appel d’outil des agents devient une note numérotée : sa source, sa requête SQL, son tableau et
+                l’étape qui l’a produite. Survolez un chiffre de la réponse pour voir sa note.
               </p>
             )}
           </div>
@@ -699,6 +797,30 @@ export default function Workspace({ account }: { account: ReactNode }) {
             aria-label="Fermer les Sources"
             tabIndex={-1}
             onClick={() => setDrawer(false)}
+          />
+        )}
+
+        {palette && (
+          <CommandPalette
+            open
+            initial={palette.initial}
+            commands={commands}
+            onClose={() => {
+              setPalette(null);
+              searchButton.current?.focus();
+            }}
+          />
+        )}
+        {detail && (
+          <RunDetail
+            open
+            onClose={() => setDetail(null)}
+            steps={runSteps}
+            notes={notes}
+            selected={detail.step}
+            onSelect={(step) => setDetail({ step })}
+            live={pending !== null}
+            elapsedMs={elapsed}
           />
         )}
       </div>

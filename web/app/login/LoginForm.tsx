@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { LogIn, UserPlus } from "lucide-react";
 import styles from "./login.module.css";
 
 type FieldError = { field: "name" | "password" | "confirm" | null; message: string };
@@ -66,15 +65,15 @@ export default function LoginForm() {
 
   return (
     <form ref={form} onSubmit={submit} className={styles.form}>
-      <h1 className={styles.title}>{creating ? "Créer un compte" : "Connexion"}</h1>
-      <p className={styles.intro}>
-        {creating
-          ? "Choisissez votre nom d’analyste : il signera chaque question dans le registre d’audit."
-          : "Entrez le nom et le mot de passe de votre compte d’analyste."}
-      </p>
+      <h2 className="visually-hidden">{creating ? "Créer un compte" : "Connexion"}</h2>
+      {creating && (
+        <p className={styles.intro}>
+          Choisissez votre nom d’analyste : il signera chaque question dans le registre d’audit.
+        </p>
+      )}
 
       <div className={styles.field}>
-        <label htmlFor="name">Nom</label>
+        <label htmlFor="name">Nom d’analyste</label>
         <input
           id="name"
           name="name"
@@ -124,18 +123,12 @@ export default function LoginForm() {
       </p>
 
       <button type="submit" className={styles.submit} disabled={pending} aria-busy={pending}>
-        {pending ? (
-          <span className={styles.spinner} aria-hidden />
-        ) : creating ? (
-          <UserPlus size={17} aria-hidden />
-        ) : (
-          <LogIn size={17} aria-hidden />
-        )}
+        {pending && <span className={styles.spinner} aria-hidden />}
         {pending ? "Un instant…" : creating ? "Créer le compte et entrer" : "Se connecter"}
+        {!pending && <span aria-hidden>→</span>}
       </button>
 
       <p className={styles.switchLine}>
-        {creating ? "Vous avez déjà un compte ?" : "Pas encore de compte ?"}{" "}
         <button
           type="button"
           className={styles.switch}

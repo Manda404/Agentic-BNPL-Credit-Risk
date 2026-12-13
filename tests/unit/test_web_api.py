@@ -114,3 +114,11 @@ def test_a_portfolio_rate_with_nothing_to_divide_by_is_missing_not_zero() -> Non
     assert series["acceptance_rate"] == [None, 0.25]
     assert series["review_rate"] == [None, 0.25]
     assert series["default_rate"] == [0.0, None]
+
+
+def test_a_turn_without_a_known_price_leaves_the_total_unknown() -> None:
+    from bnpl_credit_risk.agent.web_api import total_cost
+
+    turns = [{"tool": None, "cost_usd": 0.1}, {"tool": "run_select", "cost_usd": None}]
+    assert total_cost(turns) == 0.1  # a tool call costs nothing by itself
+    assert total_cost([*turns, {"tool": None, "cost_usd": None}]) is None

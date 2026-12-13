@@ -163,12 +163,21 @@ def ask(
             step = begin(None, turn_number)
             asked = now_ms()
             response = _call_model(client, prompt, tools, messages, mlflow)
-            model_calls.append({"turn": turn_number, "started_ms": asked, "ended_ms": now_ms()})
+            answered = now_ms()
             end(step)
             turn = {field: getattr(response.usage, field) or 0 for field in USAGE_FIELDS}
             usage.update(turn)
             price = PRICES.get(response.model)
-            cost = None if cost is None or price is None else cost + _cost(price, turn)
+            turn_cost = None if price is None else _cost(price, turn)
+            cost = None if cost is None or turn_cost is None else cost + turn_cost
+            model_calls.append(
+                {
+                    "turn": turn_number,
+                    "started_ms": asked,
+                    "ended_ms": answered,
+                    "cost_usd": turn_cost,
+                }
+            )
             # Appended unchanged: the model's thinking blocks must come back as they were.
             messages.append({"role": "assistant", "content": response.content})
             if response.stop_reason != "tool_use":

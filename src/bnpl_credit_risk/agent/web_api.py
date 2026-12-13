@@ -18,6 +18,7 @@ import base64
 import hashlib
 import hmac
 import json
+import math
 import queue
 import re
 import secrets
@@ -203,7 +204,8 @@ def step_agent(agent: str, tool: str | None) -> str:
 
 def trace(answer: Answer) -> tuple[list[dict[str, Any]], list[str]]:
     """How the answer was made, step by step, and the step behind each note (in the
-    order of `answer_steps`). Times in ms since the question arrived."""
+    order of `answer_steps`). Times in ms since the question arrived. Only model turns
+    cost money: a delegation's cost is the sum of its children's, never repeated on it."""
     origin = answer.started_ms
     steps: list[dict[str, Any]] = []
     note_steps: list[str] = []
@@ -237,7 +239,7 @@ def trace(answer: Answer) -> tuple[list[dict[str, Any]], list[str]]:
 
     for call, result in in_order(answer.model_calls, [(c, c) for c in answer.tool_calls]):
         if result is None:
-            add(None, "orchestrator", call)
+            add(None, "orchestrator", call, cost_usd=call["cost_usd"])
             continue
         delegated = call["tool"].startswith("ask_")
         agent = step_agent("orchestrator", call["tool"])
@@ -250,7 +252,6 @@ def trace(answer: Answer) -> tuple[list[dict[str, Any]], list[str]]:
             agent,
             call,
             tool=call["tool"],
-            cost_usd=run["cost_usd"] if run else None,
             input=summary(call["input"].get("question", call["input"])),
             output=summary(output),
         )
@@ -261,7 +262,7 @@ def trace(answer: Answer) -> tuple[list[dict[str, Any]], list[str]]:
         inner_calls = list(zip(run["tool_calls"], results, strict=True))
         for inner, inner_result in in_order(run["model_calls"], inner_calls):
             if inner_result is None:
-                add(parent, agent, inner)
+                add(parent, agent, inner, cost_usd=inner["cost_usd"])
                 continue
             note_steps.append(
                 add(
@@ -277,6 +278,13 @@ def trace(answer: Answer) -> tuple[list[dict[str, Any]], list[str]]:
     return steps, note_steps
 
 
+def total_cost(steps: list[dict[str, Any]]) -> float | None:
+    """What the question cost: every model turn, the orchestrator's and the specialists',
+    each once. None when a turn's model has no known price."""
+    costs = [step["cost_usd"] for step in steps if step["tool"] is None]
+    return None if None in costs else math.fsum(costs)
+
+
 def turn(question: str, answer: Answer) -> dict[str, Any]:
     steps, outputs = answer_steps(answer), tool_outputs(answer)
     assert len(steps) == len(outputs)  # one note per tool output, in the same order
@@ -290,7 +298,7 @@ def turn(question: str, answer: Answer) -> dict[str, Any]:
         "answer": markdown,
         "unsupported": unsupported,
         "stop_reason": answer.stop_reason,
-        "cost_usd": answer.cost_usd,
+        "cost_usd": total_cost(trace_steps),
         "notes": notes,
         "trace": trace_steps,
     }

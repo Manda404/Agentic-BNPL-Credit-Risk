@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 from collections.abc import Iterator
 
 import pandas as pd
@@ -173,7 +174,13 @@ def test_the_web_backend_signs_in_answers_with_notes_and_logs_the_user(
     delegation = steps["s2"]
     assert delegation["input"] == "How many applications?"
     assert delegation["output"] == "200 applications."
-    assert delegation["cost_usd"] == pytest.approx(0.012)
+    # Cost: each of the 4 model turns once (2 orchestrator, 2 SQL agent), the delegation
+    # itself carrying none, so the total is the exact sum of the steps' costs.
+    costs = [s["cost_usd"] for s in turn["trace"] if s["cost_usd"] is not None]
+    assert len(costs) == 4 and delegation["cost_usd"] is None
+    assert turn["cost_usd"] == math.fsum(costs) == pytest.approx(4 * 0.006)
+    children = [s["cost_usd"] for s in turn["trace"] if s["parent"] == "s2" and s["tool"] is None]
+    assert math.fsum(children) == pytest.approx(0.012)  # what the SQL agent cost
     assert COUNT in steps["s2.2"]["input"] and steps["s2.2"]["status"] == "ok"
     assert all(0 <= s["started_ms"] <= s["ended_ms"] for s in turn["trace"])
     assert all(s["started_ms"] >= steps["s2"]["started_ms"] for s in turn["trace"][2:5])

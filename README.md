@@ -71,7 +71,7 @@ flowchart TB
 - **The barrier is the database, not the prompt.** SQL runs with a read-only role, in a read-only transaction, 5-second timeout, 200 rows at most, on views without raw personal data.
 - **No leakage.** Scoring reads only what is known at checkout; post-origination signals live in a separate table the model never sees.
 - **Age and country are never proposed as levers**; their effect is audited in the generated [model card](docs/model_card.md).
-- **Evaluated, not assumed.** 20 reference questions for the SQL agent and 10 end-to-end scenarios (all safety scenarios must pass), run locally with `BNPL_RUN_AGENT_EVAL=1`; a 4-scenario sample runs in CI.
+- **Evaluated, not assumed.** 20 reference questions for the SQL agent and 10 end-to-end scenarios (all safety scenarios must pass), run locally with `BNPL_RUN_AGENT_EVAL=1`. They call Claude, so they never run in CI, which needs no API key.
 
 ### Try it
 
@@ -447,7 +447,7 @@ The front-end has its own checks, in `web/`: `npm run lint && npx tsc --noEmit &
 
 `httpx2` is included in development dependencies for Starlette's `TestClient`; `httpx` is the HTTP client used by the live notebook requests. After updating dependencies, restart an already running notebook kernel.
 
-The [CI workflow](.github/workflows/ci.yml) runs on every pull request and push to `main`: dependency lock check, Ruff lint and format check, mypy on the whole package, the test suite against a PostgreSQL service with a minimum coverage, a 4-scenario agent evaluation when the `ANTHROPIC_API_KEY` secret exists, the web front-end checks, then the API Docker build. Run the same checks locally with `make ci` before pushing.
+The [CI workflow](.github/workflows/ci.yml) runs on every pull request and push to `main`: dependency lock check, Ruff lint and format check, mypy on the whole package, the test suite against a PostgreSQL service with a minimum coverage (Claude is never called: no API key), the web front-end checks, then the API Docker build. Run the same checks locally with `make ci` before pushing.
 
 ## Project structure
 

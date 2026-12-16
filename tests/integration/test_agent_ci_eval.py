@@ -1,9 +1,9 @@
-"""Small end-to-end evaluation for the CI (sprint S13).
+"""Small end-to-end evaluation (sprint S13).
 
 Four scenarios of tests/agent/test_end_to_end_eval.py on the test database (the
-200-row sample and the test model), so that it runs on every push for a fraction of
-a cent. It calls the Claude API: it only runs with BNPL_RUN_AGENT_EVAL=1, which the
-CI sets when the ANTHROPIC_API_KEY secret is there.
+200-row sample and the test model), for a fraction of a cent. It calls the Claude API,
+so it runs locally only, with BNPL_RUN_AGENT_EVAL=1 and a key in .env; the CI never
+gets an API key.
 """
 
 from __future__ import annotations

@@ -481,7 +481,7 @@ tests/                           Unit and integration tests
 docs/                            Data contract, batch inference, API guides, model card
 └── agent/                       Agentic platform: design, database, decisions
 deploy/                         Scoring API image and compose file, PostgreSQL compose file and init script
-.github/                         CI quality gate and manual batch scoring
+.github/                         CI: lint, types, tests, front-end, API image
 Makefile                         Every command; make help lists them
 ```
 

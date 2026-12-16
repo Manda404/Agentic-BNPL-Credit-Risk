@@ -1,5 +1,6 @@
 # Construction séparée : Poetry n'est pas nécessaire dans l'image d'exécution.
-FROM python:3.11-slim AS builder
+# Image officielle Python, depuis le miroir public AWS de Docker Hub (pas de limite de téléchargement).
+FROM public.ecr.aws/docker/library/python:3.11-slim AS builder
 ENV POETRY_NO_INTERACTION=1 POETRY_VIRTUALENVS_IN_PROJECT=true
 RUN pip install --no-cache-dir poetry==2.1.3
 WORKDIR /app
@@ -9,7 +10,7 @@ COPY src ./src
 COPY configs ./configs
 RUN poetry install --only-root
 
-FROM python:3.11-slim AS runtime
+FROM public.ecr.aws/docker/library/python:3.11-slim AS runtime
 # OpenMP est nécessaire aux bibliothèques de boosting natives.
 RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
     && rm -rf /var/lib/apt/lists/* \

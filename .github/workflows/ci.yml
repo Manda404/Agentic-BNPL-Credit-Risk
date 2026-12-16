@@ -39,7 +39,9 @@ jobs:
     services:
       # Same server as deploy/docker-compose.db.yml; throwaway CI-only passwords.
       postgres:
-        image: postgres:17-alpine
+        # Docker Hub's official image, from its public AWS mirror: no Docker Hub sign-in or
+        # pull limit on the runner.
+        image: public.ecr.aws/docker/library/postgres:17-alpine
         env:
           POSTGRES_DB: bnpl
           POSTGRES_USER: bnpl_owner

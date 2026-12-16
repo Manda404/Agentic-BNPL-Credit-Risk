@@ -60,7 +60,7 @@ DEFINITIONS = {
     "acceptance_rate": "share of the group's applications under the threshold (demographic parity compares it)",
     "good_refused_rate": "good payers refused (equal opportunity compares it)",
     "bad_accepted_rate": "defaulters accepted",
-    "mean_pd - default_rate": "how much the model over- or under-states the group's risk",
+    "calibration_gap": "mean PD minus observed default rate: over (+) or under (-) stated risk",
 }
 
 
@@ -82,6 +82,8 @@ def compliance_tools(
             loans["default_flag"].to_numpy(), loans["pd"].to_numpy(), accepted, loans[group]
         )
         rates["compared"] = rates["n"] >= MIN_GROUP
+        # Positive: the model overstates the group's risk; negative: it understates it.
+        rates["calibration_gap"] = rates["mean_pd"] - rates["default_rate"]
         # NaN (fewer than two groups to compare) becomes null in the JSON.
         gaps = {k: None if math.isnan(v) else v for k, v in fairness_gaps(rates).items()}
         rates = rates.reset_index()
@@ -89,6 +91,7 @@ def compliance_tools(
             "model_version": version,
             "group": group,
             "loans": len(loans),
+            "thresholds": sorted(loans["threshold"].unique().tolist()),
             "min_group": MIN_GROUP,
             "gaps": gaps,
             "definitions": DEFINITIONS,

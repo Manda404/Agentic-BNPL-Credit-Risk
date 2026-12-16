@@ -374,8 +374,8 @@ garde la réponse visible derrière à grande largeur. Échap le ferme et rend l
 Il contient :
 
 **1. Graphe du flux**, en SVG fait main :
-- **Cinq nœuds réels** : Orchestrateur, Agent SQL, Agent explicabilité, Agent décision,
-  Agent visualisation. Un nœud jamais appelé reste en pointillés `--text-3`, avec « non
+- **Sept nœuds réels** : Orchestrateur, Agent SQL, Agent explicabilité, Agent décision,
+  Agent visualisation, Agent surveillance, Agent conformité. Un nœud jamais appelé reste en pointillés `--text-3`, avec « non
   appelé ».
   Sous chaque nœud appelé, son état : « en cours » ou « ✓ terminé ». L'orchestrateur est
   « en cours » tant qu'une étape tourne, puisqu'il attend les agents.

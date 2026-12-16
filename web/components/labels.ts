@@ -118,4 +118,14 @@ export const EXAMPLES = [
       "Sur les demandes 1 à 1088 du portefeuille, soit 100 demandes notées : combien sont à risque, combien pourrait-on toucher par une relance à 2 $ par contact, avec l’uplift estimé par le modèle, et combien gagnerait-on ? Ajoute un graphique.",
     hint: "Analyse de 100 demandes et gain d’une relance",
   },
+  {
+    question:
+      "Le modèle est-il toujours fiable sur les prêts dont on connaît l’issue ? Y a-t-il des alertes ou des variables qui dérivent ?",
+    hint: "Santé du modèle et dérive des variables",
+  },
+  {
+    question:
+      "Le modèle traite-t-il toutes les tranches d’âge de la même façon : taux d’acceptation et bons payeurs refusés ?",
+    hint: "Audit d’équité par tranche d’âge",
+  },
 ];

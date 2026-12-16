@@ -793,7 +793,7 @@ export default function Workspace({ account }: { account: ReactNode }) {
               rows={1}
               maxLength={2000}
               autoComplete="off"
-              placeholder="Posez une question sur un client, une demande, un risque ou une campagne…"
+              placeholder="Posez une question sur un client, une demande, une campagne, la fiabilité ou l’équité du modèle…"
               aria-describedby="composer-help"
               aria-invalid={emptyHint || undefined}
               onInput={() => emptyHint && setEmptyHint(false)}

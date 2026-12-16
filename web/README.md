@@ -1,7 +1,7 @@
 # Radar crédit : l'espace de travail des agents
 
 L'interface où l'analyste crédit pose ses questions aux agents IA (orchestrateur,
-agents SQL, explicabilité, décision et visualisation). Architecture complète :
+agents SQL, explicabilité, décision, visualisation, surveillance et conformité). Architecture complète :
 [README principal](../README.md#the-agentic-platform).
 
 **Ce que l'analyste y trouve**

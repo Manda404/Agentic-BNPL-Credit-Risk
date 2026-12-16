@@ -7,14 +7,18 @@ import numpy as np
 import pandas as pd
 from loguru import logger
 
-from bnpl_credit_risk.api.schemas import ApplicationRequest, ModelResponse, PredictionResponse
-from bnpl_credit_risk.api.settings import APISettings
 from bnpl_credit_risk.data.cleaning import BNPLDataCleaner
 from bnpl_credit_risk.data.schemas import inference_input_schema
 from bnpl_credit_risk.data.validation import BNPLDataValidator
 from bnpl_credit_risk.inference.predictor import Predictor
 from bnpl_credit_risk.models.boosting import FittedBoostingModel
 from bnpl_credit_risk.models.registry import resolve_model_dir
+from bnpl_credit_risk.scoring_api.schemas import (
+    ApplicationRequest,
+    ModelResponse,
+    PredictionResponse,
+)
+from bnpl_credit_risk.scoring_api.settings import APISettings
 from bnpl_credit_risk.settings import ProjectConfig, Settings
 
 

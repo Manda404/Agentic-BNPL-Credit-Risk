@@ -124,7 +124,7 @@ décide. Une colonne centrée de 1 120 px au plus, sur la trame fine de 32 px (t
 ┌──────────────────────────────────────────────────────────────────────┐
 │ [C] BNPL Risk Platform                         Créer un compte   [☀] │
 │     Plateforme agentique de gestion du risque crédit                 │
-│                 ( ● 4 agents · risque de crédit BNPL )               │
+│                 ( ● 6 agents · risque de crédit BNPL )               │
 │               Vos agents analysent. Vous décidez.  (serif 76)        │
 │                 sous-titre centré, 620 px au plus                    │
 │      ┌ Nom d'analyste ─┬ Mot de passe ─┬ [Se connecter →] ┐  760 px  │
@@ -387,7 +387,7 @@ Il contient :
   montre jamais de faux parallélisme.
 - Le nœud actif (en cours, ou sélectionné) a un bord `--accent`, un fond `--note-on` et un
   halo qui pulse en direct.
-- La disposition est fixe : l'orchestrateur à gauche, les quatre spécialistes en colonne à
+- La disposition est fixe : l'orchestrateur à gauche, les six spécialistes en colonne à
   droite. Elle ne dépend d'aucun algorithme de placement.
 
 **2. Chronologie en cascade** :
@@ -488,10 +488,10 @@ type Note = /* champs actuels */ & {
 | # | Commit | Fichiers | Tests |
 |---|---|---|---|
 | 1 | Durées des appels | `agent/llm.py` : `started_ms`, `ended_ms`, `turn` sur chaque appel ; horloge `time.perf_counter` relative au début de la question | `tests/…/test_llm.py` : un faux client, deux tours ; les durées sont croissantes et le tour est juste |
-| 2 | Champ `trace` + `note.step` | `agent/orchestrator.py` (`delegate` recopie les appels internes, le coût et le `stop_reason` du spécialiste), `agent/steps.py`, `agent/web_api.py` (construit `trace`, tronque `input` et `output` à 300 caractères, rattache `step` aux notes) | la forme de `trace`, les liens parent, la troncature, le rattachement note → étape ; **aucun `input` ni `output` dans les journaux** (test avec `caplog`) |
-| 3 | `data` sur les notes, `base_value`, `other_contribution` | `agent/explain_agent.py` (sortir les deux valeurs déjà calculées par `local_contributions`), `agent/web_api.py` (sous-ensemble à taille limitée) | `base + Σ contributions + autres ≈ logit(pd)` (tolérance 1e-6) ; un champ absent donne `data = null` |
-| 4 | `GET /api/portfolio` | `agent/web_api.py` : session obligatoire (même dépendance que `/api/ask`), requêtes fixes en lecture seule sur `v_portfolio`, 12 derniers mois ; 503 avec la raison si la base est absente | 401 sans session ; la forme sur une base de test ; le taux de défaut ne compte que les prêts échus |
-| 5 | `POST /api/ask/stream` (SSE) | `agent/llm.py` et `orchestrator.py` (rappel facultatif `on_event`, et `threading.Event` d'annulation vérifié avant chaque tour et chaque outil), `agent/web_api.py` (thread de travail, file, `StreamingResponse` `text/event-stream`, `Cache-Control: no-cache`, `X-Accel-Buffering: no`, battement `: ping` toutes les 15 s, délai total de 240 s, annulation à la déconnexion via `request.is_disconnected()`) | 401 sans session ; l'ordre des événements ; une déconnexion pose l'annulation et le thread s'arrête au tour suivant ; le délai dépassé donne `event: error` |
+| 2 | Champ `trace` + `note.step` | `agent/orchestrator.py` (`delegate` recopie les appels internes, le coût et le `stop_reason` du spécialiste), `agent/steps.py`, `web_backend/app.py` (construit `trace`, tronque `input` et `output` à 300 caractères, rattache `step` aux notes) | la forme de `trace`, les liens parent, la troncature, le rattachement note → étape ; **aucun `input` ni `output` dans les journaux** (test avec `caplog`) |
+| 3 | `data` sur les notes, `base_value`, `other_contribution` | `agent/explain_agent.py` (sortir les deux valeurs déjà calculées par `local_contributions`), `web_backend/app.py` (sous-ensemble à taille limitée) | `base + Σ contributions + autres ≈ logit(pd)` (tolérance 1e-6) ; un champ absent donne `data = null` |
+| 4 | `GET /api/portfolio` | `web_backend/app.py` : session obligatoire (même dépendance que `/api/ask`), requêtes fixes en lecture seule sur `v_portfolio`, 12 derniers mois ; 503 avec la raison si la base est absente | 401 sans session ; la forme sur une base de test ; le taux de défaut ne compte que les prêts échus |
+| 5 | `POST /api/ask/stream` (SSE) | `agent/llm.py` et `orchestrator.py` (rappel facultatif `on_event`, et `threading.Event` d'annulation vérifié avant chaque tour et chaque outil), `web_backend/app.py` (thread de travail, file, `StreamingResponse` `text/event-stream`, `Cache-Control: no-cache`, `X-Accel-Buffering: no`, battement `: ping` toutes les 15 s, délai total de 240 s, annulation à la déconnexion via `request.is_disconnected()`) | 401 sans session ; l'ordre des événements ; une déconnexion pose l'annulation et le thread s'arrête au tour suivant ; le délai dépassé donne `event: error` |
 
 **Limite à connaître** : un appel au modèle déjà parti ne peut pas être interrompu au milieu.
 L'annulation prend effet **au prochain tour ou au prochain outil**. Aucun nouvel appel n'est

@@ -5,6 +5,8 @@ export const AGENTS: Record<string, string> = {
   explain_agent: "Agent explicabilité",
   decision_agent: "Agent décision",
   viz_agent: "Agent visualisation",
+  monitoring_agent: "Agent surveillance",
+  compliance_agent: "Agent conformité",
 };
 
 // Figures are written the French way, in the mono face (class "num").
@@ -58,6 +60,11 @@ export const TOOLS: Record<string, string> = {
   list_results: "Résultats disponibles",
   plot: "Graphique",
   make_chart: "Graphique métier",
+  model_health: "Santé du modèle",
+  feature_drift: "Dérive des variables",
+  campaign_results: "Résultats de campagne",
+  fairness_audit: "Audit d’équité",
+  audit_trail: "Historique d’un dossier",
 };
 
 // The views the agents read, in plain words. A view not listed keeps its technical name.
@@ -66,6 +73,9 @@ export const VIEWS: Record<string, string> = {
   v_application_features: "les caractéristiques des demandes",
   v_customer_masked: "les clients (anonymisés)",
   v_matured_predictions: "les prêts échus",
+  v_monitoring_report: "le rapport de surveillance",
+  v_campaign: "les campagnes",
+  v_campaign_outcomes: "les résultats des campagnes",
 };
 
 /** Where a tool looked, from the views named in its source: « le portefeuille et les prêts échus ». */

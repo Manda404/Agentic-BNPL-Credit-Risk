@@ -35,14 +35,14 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from bnpl_credit_risk.agent import conversations
-from bnpl_credit_risk.agent.auth import add_user, sign_in
 from bnpl_credit_risk.agent.figures import figure_sources
 from bnpl_credit_risk.agent.llm import RUN, Answer, Run, StoppedError, now_ms
 from bnpl_credit_risk.agent.orchestrator import ask_orchestrator, tool_outputs
 from bnpl_credit_risk.agent.steps import CHART_TOOLS, Step, answer_steps
 from bnpl_credit_risk.data_platform.db import SCHEMA, create_db_engine
 from bnpl_credit_risk.settings import ProjectConfig, Settings, get_settings, load_config
+from bnpl_credit_risk.web_backend import conversations
+from bnpl_credit_risk.web_backend.auth import add_user, sign_in
 
 SESSION_HOURS = 12
 CHART_NAME = re.compile(r"^[\w.-]+\.json$")

@@ -31,6 +31,8 @@ SOURCE = "agent_readonly"
 READ_STATEMENT = re.compile(r"^\s*(select|with)\b", re.IGNORECASE)
 COMMENTS = re.compile(r"--[^\n]*|/\*.*?\*/", re.DOTALL)
 STRINGS = re.compile(r"'(?:[^']|'')*'")
+# Readable by the role, but the monitoring agent's (migration 0006): one agent per job.
+MONITORING_VIEWS = ("v_monitoring_report", "v_campaign", "v_campaign_outcomes")
 
 COLUMN_TYPES = """
 SELECT column_name, data_type
@@ -103,6 +105,11 @@ def sql_tools(
         statement = COMMENTS.sub(" ", sql).strip().rstrip(";")
         if not READ_STATEMENT.match(statement) or ";" in statement:
             raise PermissionError("Only one SELECT (or WITH ... SELECT) statement is allowed")
+        if taken := views_read(statement, MONITORING_VIEWS):
+            raise PermissionError(
+                f"{', '.join(taken)}: the model's health and the campaigns' results are the "
+                "monitoring agent's; use the views of the semantic layer"
+            )
         columns, rows, truncated = query(statement)
         data = {"columns": columns, "rows": rows, "truncated": truncated}
         return ToolResult(data=data, source=sql_source(statement, views), sql=statement)

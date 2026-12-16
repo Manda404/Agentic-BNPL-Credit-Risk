@@ -47,7 +47,7 @@ export default function LoginPage() {
           <main id="contenu" className={styles.main}>
             <div className={styles.hero}>
               <p className={styles.kicker}>
-                <span className={styles.live} aria-hidden />4 agents · risque de crédit BNPL
+                <span className={styles.live} aria-hidden />6 agents · risque de crédit BNPL
               </p>
               <h1 className={styles.title}>Vos agents analysent. Vous décidez.</h1>
               <p className={styles.sub}>

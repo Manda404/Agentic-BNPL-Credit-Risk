@@ -11,12 +11,12 @@ from fastapi.testclient import TestClient
 from loguru import logger
 from pydantic import ValidationError
 
-from bnpl_credit_risk.api.app import create_app
-from bnpl_credit_risk.api.schemas import ApplicationRequest
-from bnpl_credit_risk.api.service import RealtimeInferenceService
-from bnpl_credit_risk.api.settings import APISettings
 from bnpl_credit_risk.inference.predictor import Predictor
 from bnpl_credit_risk.models.persistence import ArtifactBundle
+from bnpl_credit_risk.scoring_api.app import create_app
+from bnpl_credit_risk.scoring_api.schemas import ApplicationRequest
+from bnpl_credit_risk.scoring_api.service import RealtimeInferenceService
+from bnpl_credit_risk.scoring_api.settings import APISettings
 
 KEY = "integration-test-secret-32-characters"
 HEADERS = {"X-API-Key": KEY}

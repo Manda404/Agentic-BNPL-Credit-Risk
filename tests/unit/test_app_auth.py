@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from bnpl_credit_risk.agent.auth import add_user, hash_password, password_matches, sign_in
+from bnpl_credit_risk.web_backend.auth import add_user, hash_password, password_matches, sign_in
 
 PASSWORD = "correct horse battery"
 

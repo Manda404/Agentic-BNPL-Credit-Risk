@@ -39,7 +39,7 @@ Every figure is traceable. Each answer comes with the tool calls behind it: the 
 
 ## Evidence on Hand
 
-- Recorded demo of the three reference scenarios: `docs/agent/demo_s17.md`.
+- Demo of the three reference scenarios: `make web-demo` writes it to `docs/agent/demo_web.md`.
 - Model card with fairness audit: `docs/model_card.md`.
 - Synthetic public dataset: no real customers, no testimonials, no customer logos. Do not fabricate any.
 

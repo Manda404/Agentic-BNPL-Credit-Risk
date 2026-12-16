@@ -37,7 +37,7 @@ jobs:
     name: Tests and coverage
     runs-on: ubuntu-latest
     services:
-      # Same server as docker-compose.db.yml; throwaway CI-only passwords.
+      # Same server as deploy/docker-compose.db.yml; throwaway CI-only passwords.
       postgres:
         image: postgres:17-alpine
         env:
@@ -66,7 +66,7 @@ jobs:
           PGPASSWORD: ci-owner
           PGDATABASE: bnpl
           BNPL_DB_AGENT_PASSWORD: ci-agent
-        run: bash docker/postgres/init/01_roles.sh
+        run: bash deploy/postgres/init/01_roles.sh
       - name: Unit and integration tests
         # Coverage threshold: [tool.coverage.report] fail_under in pyproject.toml.
         run: poetry run python -m pytest --cov-report=xml
@@ -110,4 +110,4 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Build production image
-        run: docker build -f Dockerfile.api -t bnpl-api:ci .
+        run: docker build -f deploy/Dockerfile.scoring-api -t bnpl-api:ci .

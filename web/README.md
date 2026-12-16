@@ -22,7 +22,7 @@ agents SQL, explicabilité, décision et visualisation). Architecture complète 
 **Comment c'est relié**
 
 Next.js 16 (App Router, TypeScript). Le navigateur ne parle qu'à Next.js ; les routes
-`app/api/*` relaient au backend Python des agents (`src/bnpl_credit_risk/agent/web_api.py`)
+`app/api/*` relaient au backend Python des agents (`src/bnpl_credit_risk/web_backend/app.py`)
 avec le jeton de session gardé dans un cookie httpOnly. Décisions : D34 à D37 dans
 `docs/agent/decisions.md`. Règles visuelles : [DESIGN.md](DESIGN.md).
 

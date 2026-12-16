@@ -1,12 +1,12 @@
 # API d'inférence en temps réel — notebook 09
 
 Pour découvrir chaque classe et le parcours d’une requête, commencer par le
-[README pédagogique de l’API](../README_API.md). Ce guide décrit son exploitation.
+[README pédagogique de l’API](scoring_api.md). Ce guide décrit son exploitation.
 
 ## Architecture et intégration
 
 Le notebook [09](../notebooks/machine_learning/09_realtime_inference.ipynb) teste le service ; le code
-exécuté en déploiement réside dans `src/bnpl_credit_risk/api/`.
+exécuté en déploiement réside dans `src/bnpl_credit_risk/scoring_api/`.
 
 ```text
 Requête JSON → middleware (taille, request_id, logs, métriques)
@@ -117,9 +117,9 @@ URL arbitraire. Les sorties HTTP utilisent `Cache-Control: no-store`.
 ```bash
 export BNPL_API_MODEL_VERSION=2026-12-08_222133  # Remplacer par la version approuvée à servir.
 # BNPL_API_API_KEY doit aussi être défini dans le shell ou .env.
-docker compose -f docker-compose.api.yml up --build -d
+docker compose -f deploy/docker-compose.scoring-api.yml up --build -d
 curl --fail http://127.0.0.1:8000/health/ready
-docker compose -f docker-compose.api.yml logs --tail=50 api
+docker compose -f deploy/docker-compose.scoring-api.yml logs --tail=50 api
 ```
 
 Le Dockerfile dédié utilise Poetry et son lock, un utilisateur non-root et
@@ -176,7 +176,7 @@ un SLA ni simuler une charge de production.
 
 ```bash
 poetry run python -m pytest tests/integration/test_realtime_api.py --no-cov
-poetry run python -m ruff check src/bnpl_credit_risk/api tests/integration/test_realtime_api.py
+poetry run python -m ruff check src/bnpl_credit_risk/scoring_api tests/integration/test_realtime_api.py
 poetry run jupyter execute notebooks/machine_learning/09_realtime_inference.ipynb --output /tmp/09_realtime_inference.executed.ipynb
 ```
 

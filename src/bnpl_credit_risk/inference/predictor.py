@@ -3,7 +3,7 @@
 Deliberately IO-agnostic: it takes a dataframe in and returns predictions
 out. `inference/batch.py` wraps it with file reading/writing and validation
 for scheduled batch runs; the FastAPI service wraps this same
-class for realtime single-record scoring (see api/service.py) instead
+class for realtime single-record scoring (see scoring_api/service.py) instead
 of reimplementing scoring logic.
 """
 

@@ -2,7 +2,7 @@
 
 import uvicorn
 
-from bnpl_credit_risk.api.settings import APISettings
+from bnpl_credit_risk.scoring_api.settings import APISettings
 
 
 def main() -> None:
@@ -18,7 +18,7 @@ def main() -> None:
     du service. Aucun reloader ni confiance implicite dans un proxy n'est activé."""
     settings = APISettings()  # type: ignore[call-arg]  # BaseSettings lit la clé dans env.
     uvicorn.run(
-        "bnpl_credit_risk.api.app:create_app",
+        "bnpl_credit_risk.scoring_api.app:create_app",
         # Uvicorn appelle la factory ; le lifespan charge ensuite le modèle.
         factory=True,
         host=settings.host,

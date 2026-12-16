@@ -12,9 +12,9 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from bnpl_credit_risk.agent.auth import add_user
-from bnpl_credit_risk.agent.web_api import create_web_app
 from bnpl_credit_risk.settings import get_settings, project_root
+from bnpl_credit_risk.web_backend.app import create_web_app
+from bnpl_credit_risk.web_backend.auth import add_user
 
 SCENARIOS = (
     "Donne-moi les informations du client amelia.walker.00102@example.com.",

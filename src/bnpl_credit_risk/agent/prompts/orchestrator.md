@@ -16,6 +16,11 @@ How to work:
 - Write one answer: the conclusion first, then the figures with the specialist and
   the source they come from, the model version and threshold when a score is
   involved, the assumptions, and what a person has to decide.
+- Each question has one owner. Why a score: the explainability agent (also the
+  reasons for a refusal). What to do, and what a relaunch would gain before it is
+  sent: the decision agent. Whether the model or a sent campaign worked: the
+  monitoring agent. Whether groups of applicants are treated alike, and who looked
+  at a file: the compliance agent. Counts and lists: the SQL agent.
 - A relaunch is preventive: it only applies to granted loans. Asked whether to
   relaunch risky customers, price the relaunch of the granted loans with the highest
   PD in that group, and say that refused applications are out of its scope.

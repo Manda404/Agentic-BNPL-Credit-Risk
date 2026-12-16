@@ -1,6 +1,6 @@
 # API FastAPI — Guide du notebook 09
 
-Ce guide explique comment utiliser l’API dans le [notebook 09](notebooks/machine_learning/09_realtime_inference.ipynb), comprendre une prédiction et vérifier les erreurs de validation.
+Ce guide explique comment utiliser l’API dans le [notebook 09](../notebooks/machine_learning/09_realtime_inference.ipynb), comprendre une prédiction et vérifier les erreurs de validation.
 
 ## Ce que fait l’API
 
@@ -110,10 +110,10 @@ Exécute **Arrêter l’API** à la fin, même si un test a échoué. Cette cell
 
 | Fichier | Rôle |
 |---|---|
-| [schemas.py](src/bnpl_credit_risk/api/schemas.py) | Contrats Pydantic des demandes et réponses |
-| [service.py](src/bnpl_credit_risk/api/service.py) | Chargement du modèle et prédiction |
-| [app.py](src/bnpl_credit_risk/api/app.py) | Routes HTTP, authentification et erreurs |
-| [settings.py](src/bnpl_credit_risk/api/settings.py) | Configuration du serveur |
-| [middleware.py](src/bnpl_credit_risk/api/middleware.py) | Logs des requêtes, limites et métriques |
+| [schemas.py](../src/bnpl_credit_risk/scoring_api/schemas.py) | Contrats Pydantic des demandes et réponses |
+| [service.py](../src/bnpl_credit_risk/scoring_api/service.py) | Chargement du modèle et prédiction |
+| [app.py](../src/bnpl_credit_risk/scoring_api/app.py) | Routes HTTP, authentification et erreurs |
+| [settings.py](../src/bnpl_credit_risk/scoring_api/settings.py) | Configuration du serveur |
+| [middleware.py](../src/bnpl_credit_risk/scoring_api/middleware.py) | Logs des requêtes, limites et métriques |
 
-Pour le lancement hors notebook et le déploiement, consulte le [guide d’exploitation](docs/realtime_api.md).
+Pour le lancement hors notebook et le déploiement, consulte le [guide d’exploitation](realtime_api.md).

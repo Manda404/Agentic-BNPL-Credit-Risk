@@ -12,7 +12,7 @@ const serif = Source_Serif_4({
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "BNPL Risk Platform",
+  title: "Agentic BNPL Credit Risk",
   description: "Plateforme agentique de gestion du risque crédit BNPL : des agents IA notent, expliquent et recommandent, avec la source de chaque chiffre.",
 };
 

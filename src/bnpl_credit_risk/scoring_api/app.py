@@ -13,17 +13,17 @@ from loguru import logger
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from starlette.exceptions import HTTPException
 
-from bnpl_credit_risk.api.middleware import APIMetrics, RequestMiddleware, error_response
-from bnpl_credit_risk.api.schemas import (
+from bnpl_credit_risk.exceptions import DataValidationError
+from bnpl_credit_risk.scoring_api.middleware import APIMetrics, RequestMiddleware, error_response
+from bnpl_credit_risk.scoring_api.schemas import (
     ApplicationRequest,
     ErrorResponse,
     HealthResponse,
     ModelResponse,
     PredictionResponse,
 )
-from bnpl_credit_risk.api.service import RealtimeInferenceService, ServiceBusyError
-from bnpl_credit_risk.api.settings import APISettings
-from bnpl_credit_risk.exceptions import DataValidationError
+from bnpl_credit_risk.scoring_api.service import RealtimeInferenceService, ServiceBusyError
+from bnpl_credit_risk.scoring_api.settings import APISettings
 from bnpl_credit_risk.settings import Settings, load_config
 
 

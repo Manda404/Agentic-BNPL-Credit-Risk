@@ -64,14 +64,20 @@ def fairness_table(
 
 
 def fairness_gaps(table: pd.DataFrame) -> dict[str, float]:
-    """Largest gaps between groups with at least MIN_GROUP applicants."""
+    """Largest gaps between groups with at least MIN_GROUP applicants; NaN when fewer
+    than two such groups have the rate (a production cohort can be small)."""
     compared = table[table["n"] >= MIN_GROUP]
     calibration = compared["mean_pd"] - compared["default_rate"]
+
+    def spread(rates: pd.Series) -> float:
+        rates = rates.dropna()
+        return float(np.ptp(rates)) if len(rates) >= 2 else float("nan")
+
     return {
-        "acceptance_gap": float(np.ptp(compared["acceptance_rate"])),
-        "good_refused_gap": float(np.ptp(compared["good_refused_rate"].dropna())),
-        "auc_gap": float(np.ptp(compared["auc"].dropna())),
-        "worst_calibration": float(calibration.abs().max()),
+        "acceptance_gap": spread(compared["acceptance_rate"]),
+        "good_refused_gap": spread(compared["good_refused_rate"]),
+        "auc_gap": spread(compared["auc"]),
+        "worst_calibration": float(calibration.abs().max()) if len(compared) else float("nan"),
     }
 
 

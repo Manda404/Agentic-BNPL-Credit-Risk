@@ -117,7 +117,7 @@ codes, so any of the following can drive it without touching
 **Cron** (on a host with the repo + Poetry installed):
 
 ```cron
-0 2 * * * cd /path/to/BNPL-Credit-Risk && poetry run bnpl-risk predict-batch \
+0 2 * * * cd /path/to/Agentic-BNPL-Credit-Risk && poetry run bnpl-risk predict-batch \
   --input /path/to/applications.csv \
   --output "data/predictions/predictions_$(date +\%Y_\%m_\%d).csv" \
   >> logs/cron_batch.log 2>&1

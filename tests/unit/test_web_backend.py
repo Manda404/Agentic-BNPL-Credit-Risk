@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from bnpl_credit_risk.agent.web_api import annotate, make_token, note, read_token, summary
+from bnpl_credit_risk.web_backend.app import annotate, make_token, note, read_token, summary
 
 SECRET = b"s" * 32
 
@@ -71,8 +71,8 @@ def test_a_time_no_tool_gave_is_flagged_once() -> None:
 def test_an_analyst_opens_an_account_from_the_sign_in_page(tmp_path) -> None:
     from fastapi.testclient import TestClient
 
-    from bnpl_credit_risk.agent.web_api import create_web_app
     from bnpl_credit_risk.settings import get_settings
+    from bnpl_credit_risk.web_backend.app import create_web_app
 
     settings = get_settings().model_copy(
         update={
@@ -128,7 +128,7 @@ def test_a_portfolio_rate_with_nothing_to_divide_by_is_missing_not_zero() -> Non
     from datetime import date
     from types import SimpleNamespace
 
-    from bnpl_credit_risk.agent.web_api import portfolio_months
+    from bnpl_credit_risk.web_backend.app import portfolio_months
 
     month = dict(applications=10, scored=4, approved=1, review=1, matured=0, defaults=0)
     rows = [
@@ -145,7 +145,7 @@ def test_a_portfolio_rate_with_nothing_to_divide_by_is_missing_not_zero() -> Non
 
 
 def test_a_turn_without_a_known_price_leaves_the_total_unknown() -> None:
-    from bnpl_credit_risk.agent.web_api import total_cost
+    from bnpl_credit_risk.web_backend.app import total_cost
 
     turns = [{"tool": None, "cost_usd": 0.1}, {"tool": "run_select", "cost_usd": None}]
     assert total_cost(turns) == 0.1  # a tool call costs nothing by itself
@@ -153,7 +153,7 @@ def test_a_turn_without_a_known_price_leaves_the_total_unknown() -> None:
 
 
 def test_the_memory_keeps_the_answer_text_without_its_note_links() -> None:
-    from bnpl_credit_risk.agent.conversations import NOTE_LINK
+    from bnpl_credit_risk.web_backend.conversations import NOTE_LINK
 
     written = "La demande [55](#note-1) a une PD de [0,62](#note-2), pas [0,7](#unsupported)."
     assert NOTE_LINK.sub(r"\1", written) == "La demande 55 a une PD de 0,62, pas 0,7."

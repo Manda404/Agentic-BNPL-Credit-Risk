@@ -5,31 +5,35 @@ import styles from "./workspace.module.css";
 type Box = { x: number; y: number; w: number; h: number };
 type Layout = "side" | "top";
 
-// The five agents, at fixed places. Hand-made SVG (DESIGN.md).
-// side: the orchestrator on the left, the four specialists in a column on the right (the
+// The seven agents, at fixed places. Hand-made SVG (DESIGN.md).
+// side: the orchestrator on the left, the six specialists in a column on the right (the
 // detailed view).
-// top: the orchestrator above, the four it calls in a row (the sign-in demo).
+// top: the orchestrator above, the six it calls in a row (the sign-in demo).
 const LAYOUTS: Record<Layout, { width: number; height: number; nodes: Record<Agent, Box> }> = {
   side: {
     width: 560,
-    height: 262,
+    height: 386,
     nodes: {
-      orchestrator: { x: 16, y: 103, w: 168, h: 56 },
+      orchestrator: { x: 16, y: 165, w: 168, h: 56 },
       sql_agent: { x: 356, y: 14, w: 176, h: 44 },
       explain_agent: { x: 356, y: 76, w: 176, h: 44 },
       decision_agent: { x: 356, y: 138, w: 176, h: 44 },
       viz_agent: { x: 356, y: 200, w: 176, h: 44 },
+      monitoring_agent: { x: 356, y: 262, w: 176, h: 44 },
+      compliance_agent: { x: 356, y: 324, w: 176, h: 44 },
     },
   },
   top: {
-    width: 540,
+    width: 720,
     height: 236,
     nodes: {
-      orchestrator: { x: 185, y: 10, w: 170, h: 58 },
-      sql_agent: { x: 4, y: 142, w: 124, h: 54 },
-      explain_agent: { x: 140, y: 142, w: 124, h: 54 },
-      decision_agent: { x: 276, y: 142, w: 124, h: 54 },
-      viz_agent: { x: 412, y: 142, w: 124, h: 54 },
+      orchestrator: { x: 275, y: 10, w: 170, h: 58 },
+      sql_agent: { x: 4, y: 142, w: 110, h: 54 },
+      explain_agent: { x: 123, y: 142, w: 110, h: 54 },
+      decision_agent: { x: 242, y: 142, w: 110, h: 54 },
+      viz_agent: { x: 361, y: 142, w: 110, h: 54 },
+      monitoring_agent: { x: 480, y: 142, w: 110, h: 54 },
+      compliance_agent: { x: 599, y: 142, w: 110, h: 54 },
     },
   },
 };
@@ -38,8 +42,17 @@ const SHORT: Partial<Record<Agent, string>> = {
   explain_agent: "Explicabilité",
   decision_agent: "Décision",
   viz_agent: "Visualisation",
+  monitoring_agent: "Surveillance",
+  compliance_agent: "Conformité",
 };
-const CALLED: Agent[] = ["sql_agent", "explain_agent", "decision_agent", "viz_agent"];
+const CALLED: Agent[] = [
+  "sql_agent",
+  "explain_agent",
+  "decision_agent",
+  "viz_agent",
+  "monitoring_agent",
+  "compliance_agent",
+];
 
 /** Delegations asked in the same orchestrator turn: shown side by side, but they ran
  * one after the other (the backend runs tool calls in sequence). */

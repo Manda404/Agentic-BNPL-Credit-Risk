@@ -47,7 +47,7 @@ httpx2 = "^2.13.0"
 
 [tool.poetry.scripts]
 bnpl-risk = "bnpl_credit_risk.cli:app"
-bnpl-api = "bnpl_credit_risk.api.cli:main"
+bnpl-api = "bnpl_credit_risk.scoring_api.cli:main"
 
 [build-system]
 requires = ["poetry-core>=1.9.0"]

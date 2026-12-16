@@ -15,20 +15,24 @@ htmlcov/
 # Poetry
 poetry.lock.bak
 
-# Env
+# Env and keys
 .env
 .env.*
 !.env.example
+*.pem
+*.key
 
 # Data (raw dataset is small and versioned intentionally; generated data is not)
 data/interim/*
 data/processed/*
 data/predictions/*
 data/reports/*
+data/output/*
 !data/interim/.gitkeep
 !data/processed/.gitkeep
 !data/predictions/.gitkeep
 !data/reports/.gitkeep
+!data/output/.gitkeep
 
 # Artifacts
 artifacts/models/*
@@ -42,16 +46,21 @@ artifacts/reports/*
 
 # Logs
 logs/*.log
+logs/*.pid
 !logs/.gitkeep
 
 # Jupyter
 .ipynb_checkpoints/
 
-# MLflow
+# MLflow, CatBoost training logs
 mlruns/
+catboost_info/
 
 # IDE / OS
 .DS_Store
+Thumbs.db
+*.swp
+*~
 .claude/
 .vscode/
 .idea/
@@ -60,3 +69,5 @@ mlruns/
 .app_users
 .web_session_secret
 .impeccable/review/
+.impeccable/mocks/
+.impeccable/questions/

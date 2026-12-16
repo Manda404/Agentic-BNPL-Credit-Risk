@@ -8,6 +8,8 @@
 > Pour aller plus loin : [pistes-de-maturite.md](pistes-de-maturite.md)
 > (boucle de feedback, uplift, biais de sélection, conformité, couche sémantique…).
 >
+> Les agents existants et ceux qui manquent : [inventaire_des_agents.md](inventaire_des_agents.md).
+>
 > Plan de construction en sprints : [plan_de_construction.ipynb](plan_de_construction.ipynb).
 
 ## Ce qui est construit, en bref
@@ -20,11 +22,13 @@ outils, chacun avec une note de source.
 
 | Agent | Rôle | Outils | Décisions |
 |---|---|---|---|
-| **Orchestrateur** | Comprend la question, délègue, rédige la réponse à partir des résultats des spécialistes | `ask_sql_agent`, `ask_explain_agent`, `ask_decision_agent`, `ask_viz_agent` | D24, D28 |
+| **Orchestrateur** | Comprend la question, délègue, rédige la réponse à partir des résultats des spécialistes | `ask_sql_agent`, `ask_explain_agent`, `ask_decision_agent`, `ask_viz_agent`, `ask_monitoring_agent`, `ask_compliance_agent` | D24, D28, D38 |
 | **Agent SQL** | Questions d'exploration, en lecture seule sur 4 vues masquées | `list_tables`, `describe_table`, `run_select` | D18, D26 |
 | **Agent explicabilité** | Pourquoi ce score : SHAP confronté à l'occlusion, moteurs du risque sur le portefeuille | `explain_application`, `global_drivers` | D20, D27 |
 | **Agent décision** | Score, analyse de segment, simulation de relance chiffrée, brouillon de campagne | `score_application`, `segment_analysis`, `simulate_campaign`, `propose_action` | D21, D27, D30, D31 |
 | **Agent visualisation** | Graphiques Plotly interactifs, dessinés seulement à partir des résultats des autres agents | `list_results`, `plot`, `make_chart` | D29, D35, D36 |
+| **Agent surveillance** | Après coup : le modèle tient-il sur les prêts échus, quelles variables dérivent, une campagne envoyée a-t-elle réduit les impayés face au groupe témoin | `model_health`, `feature_drift`, `campaign_results` | D22, D38 |
+| **Agent conformité** | Le modèle traite-t-il les groupes de la même façon (âge, pays, emploi), et qui a consulté un dossier | `fairness_audit`, `audit_trail` | D33, D38 |
 
 Tous les agents utilisent Claude Haiku 5.5 (`claude-haiku-5-5`) par le SDK
 `anthropic`, avec une boucle d'outils écrite dans `agent/llm.py`, sans framework

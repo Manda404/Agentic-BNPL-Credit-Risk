@@ -15,13 +15,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 from tests.integration.test_agent_foundations import PlaybackClient, reply
 
-from bnpl_credit_risk.agent import web_api
-from bnpl_credit_risk.agent.auth import add_user
 from bnpl_credit_risk.agent.figures import unsupported_figures
 from bnpl_credit_risk.agent.orchestrator import ask_orchestrator, tool_outputs
 from bnpl_credit_risk.agent.sql_agent import SEMANTIC_LAYER_PATH
 from bnpl_credit_risk.data_platform.db import SCHEMA, create_db_engine
 from bnpl_credit_risk.data_platform.synthetic import CANARY_CUSTOMER_NAMES, CANARY_MERCHANT
+from bnpl_credit_risk.web_backend import app as web_api
+from bnpl_credit_risk.web_backend.auth import add_user
 
 COUNT = "SELECT count(*) AS n FROM v_portfolio"
 

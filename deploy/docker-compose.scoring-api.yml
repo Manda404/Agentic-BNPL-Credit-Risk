@@ -1,9 +1,9 @@
-# API de scoring en temps réel ; la base de données est dans docker-compose.db.yml.
+# API de scoring en temps réel ; la base de données est dans deploy/docker-compose.db.yml.
 services:
   api:
     build:
-      context: .
-      dockerfile: Dockerfile.api
+      context: .. # racine du dépôt : src/, configs/, pyproject.toml
+      dockerfile: deploy/Dockerfile.scoring-api
     init: true
     restart: unless-stopped
     ports:
@@ -14,7 +14,7 @@ services:
       BNPL_API_MODEL_VERSION: ${BNPL_API_MODEL_VERSION:?Pin an approved model version}
       BNPL_API_MAX_CONCURRENT_PREDICTIONS: "1"
     volumes:
-      - ./artifacts/models:/app/artifacts/models:ro
+      - ../artifacts/models:/app/artifacts/models:ro
     read_only: true
     tmpfs:
       - /tmp:size=128m,mode=1777

@@ -33,7 +33,18 @@ from bnpl_credit_risk.data_platform.models import Campaign, CampaignTarget, Cont
 
 CONTROL_SHARE = 0.10
 # Names the agents write under; an approval needs a person's name.
-AGENT_NAMES = frozenset({"orchestrator", "sql_agent", "explain_agent", "decision_agent", "agent"})
+AGENT_NAMES = frozenset(
+    {
+        "orchestrator",
+        "sql_agent",
+        "explain_agent",
+        "decision_agent",
+        "viz_agent",
+        "monitoring_agent",
+        "compliance_agent",
+        "agent",
+    }
+)
 INTERVAL = (0.05, 0.95)
 
 TARGETS = f"""
@@ -44,13 +55,10 @@ JOIN {SCHEMA}.customer c USING (customer_id)
 WHERE t.campaign_id = :campaign_id
 ORDER BY t.application_id
 """
+# Views of migration 0006: the monitoring agent measures through them too, with its
+# read-only role.
 OUTCOMES = f"""
-SELECT t.arm, o.default_flag, p.pd
-FROM {SCHEMA}.campaign_target t
-JOIN {SCHEMA}.campaign c USING (campaign_id)
-JOIN {SCHEMA}.loan_outcome o USING (application_id)
-LEFT JOIN {SCHEMA}.v_portfolio p USING (application_id)
-WHERE t.campaign_id = :campaign_id AND o.observed_at > c.approved_at::date
+SELECT arm, default_flag, pd FROM {SCHEMA}.v_campaign_outcomes WHERE campaign_id = :campaign_id
 """
 
 
@@ -170,7 +178,7 @@ def measure_campaign(engine: Engine, campaign_id: int, seed: int = 42) -> dict[s
     measured uplift (relative cut of the default rate) with a bootstrap interval."""
     with engine.connect() as connection:
         status = connection.execute(
-            text(f"SELECT status FROM {SCHEMA}.campaign WHERE campaign_id = :id"),
+            text(f"SELECT status FROM {SCHEMA}.v_campaign WHERE campaign_id = :id"),
             {"id": campaign_id},
         ).scalar_one_or_none()
         if status != "approved":

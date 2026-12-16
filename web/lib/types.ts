@@ -38,7 +38,14 @@ export type Note = {
   data: NoteData | null;
 };
 
-export type Agent = "orchestrator" | "sql_agent" | "explain_agent" | "decision_agent" | "viz_agent";
+export type Agent =
+  | "orchestrator"
+  | "sql_agent"
+  | "explain_agent"
+  | "decision_agent"
+  | "viz_agent"
+  | "monitoring_agent"
+  | "compliance_agent";
 
 /** One step of how an answer was made: a model turn (tool null) or a tool call. */
 export type TraceStep = {
